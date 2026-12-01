@@ -22,12 +22,12 @@ api-core/
 ## Chạy
 
 ```bash
-# cấu hình chung: ../.env (copy từ ../.env.example ở thư mục platform)
+cp .env.example .env
 cargo run --release        # :8082
 curl -s localhost:8082/health
 ```
 
-Lần chạy đầu tạo: phòng ban `general` ("Toàn công ty") và tài khoản `admin` / `Admin@123` (đổi `ADMIN_USERNAME`/`ADMIN_PASSWORD` trong `.env` chung).
+Lần chạy đầu tạo: phòng ban `general` ("Toàn công ty") và tài khoản `admin` / `Admin@123` (đổi trong `.env`).
 
 ## Điểm chính
 
