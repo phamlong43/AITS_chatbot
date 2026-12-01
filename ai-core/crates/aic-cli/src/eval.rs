@@ -54,11 +54,11 @@ pub async fn run(
     println!("{:<8} {:<14} {:>7} {:>9} {:>8} {:>7}", "id", "category", "recall", "citation", "refusal", "faith");
     let mut results = Vec::new();
     for c in &cases {
-        let hits = retriever.retrieve(&c.question, tenants, k).await?;
+        let hits = retriever.retrieve(&c.question, &aic_core::domain::ReadScope::tenants(tenants.to_vec()), k).await?;
         let recall_hit = (!c.expected_files.is_empty()).then(|| {
             c.expected_files.iter().any(|ef| hits.iter().any(|h| fold(&h.chunk.file_name).contains(&fold(ef))))
         });
-        let ans = pipeline.answer(&c.question, tenants, None).await?;
+        let ans = pipeline.answer(&c.question, &aic_core::domain::ReadScope::tenants(tenants.to_vec()), None).await?;
         let folded = fold(&ans.answer);
         let refused = REFUSAL_MARKERS.iter().any(|m| folded.contains(m));
         let has_citation = !ans.cited.is_empty();

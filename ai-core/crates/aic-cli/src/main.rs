@@ -4,6 +4,7 @@
 //! running server to reload its index (best-effort).
 
 mod eval;
+mod sync;
 
 use std::{path::Path, sync::Arc};
 
@@ -58,6 +59,43 @@ enum Cmd {
     Stats,
     /// Delete a document by media_id.
     Delete { media_id: String },
+    /// Sync a folder tree / SMB share (digital library) into a tenant, keeping the folder tree as the
+    /// document path. Incremental (manifest in DATA_DIR/sync/<tenant>.json).
+    Sync {
+        /// Root folder or UNC path, e.g. "\\thuvienso.aits.vn\2. VAN BAN QUAN LY CHUNG"
+        source: String,
+        #[arg(long)]
+        tenant: String,
+        /// Top breadcrumb segment (default: last segment of the source path).
+        #[arg(long)]
+        label: Option<String>,
+        /// Skip files larger than this (MB).
+        #[arg(long, default_value_t = 100)]
+        max_mb: u64,
+        /// Files processed in parallel.
+        #[arg(long, default_value_t = 4)]
+        concurrency: usize,
+        /// Per-file extraction timeout (seconds).
+        #[arg(long, default_value_t = 180)]
+        timeout_s: u64,
+        /// Retry files that failed in an earlier run.
+        #[arg(long)]
+        retry_failed: bool,
+        /// Only list and print the plan.
+        #[arg(long)]
+        dry_run: bool,
+        /// Transport for ssh:// sources (program + args, remote command appended), e.g.
+        /// "python fe-agent/ops/thuvienso/dgx_exec.py". Default: "ssh -o BatchMode=yes <user@host>".
+        #[arg(long)]
+        transport: Option<String>,
+        /// Source ACL file (acl.jsonl): local path, or remote absolute path for ssh:// sources
+        /// (default for ssh: <root>-acl/acl.jsonl).
+        #[arg(long)]
+        acl: Option<String>,
+        /// Process at most N added/changed files this run (trial runs; the rest follows on the next run).
+        #[arg(long)]
+        limit: Option<usize>,
+    },
 }
 
 struct Ctx {
@@ -117,6 +155,14 @@ async fn main() -> anyhow::Result<()> {
         }
         Cmd::Delete { media_id } => {
             println!("deleted: {}", ctx.store.delete(&media_id)?);
+            Ok(())
+        }
+        Cmd::Sync { source, tenant, label, max_mb, concurrency, timeout_s, retry_failed, dry_run, transport, acl, limit } => {
+            let args = sync::SyncArgs { source, tenant, label, max_mb, concurrency, timeout_s, retry_failed, dry_run, transport, acl, limit };
+            sync::run(ctx.store.clone(), ctx.indexer.clone(), &ctx.settings.data_dir, args).await?;
+            if !dry_run {
+                notify_server_reload(&ctx.settings).await;
+            }
             Ok(())
         }
     }
@@ -190,7 +236,7 @@ async fn notify_server_reload(s: &Settings) {
 
 async fn ask(ctx: &Ctx, question: &str, tenants: &[String]) -> anyhow::Result<()> {
     let pipeline = RagPipeline::new(ctx.retriever.clone(), ctx.llm.clone());
-    let a = pipeline.answer(question, tenants, None).await?;
+    let a = pipeline.answer(question, &aic_core::domain::ReadScope::tenants(tenants.to_vec()), None).await?;
     println!("\n{}\n", a.answer.trim());
     if !a.cited.is_empty() {
         println!("Nguồn:");
@@ -215,7 +261,7 @@ async fn run_agent_turn(
 ) -> anyhow::Result<()> {
     use std::io::Write;
     let (tx, mut rx) = mpsc::channel(256);
-    let input = TurnInput { conversation_id: conversation_id.into(), user_id: "cli-user".into(), text: text.into(), tenants, mode };
+    let input = TurnInput { conversation_id: conversation_id.into(), user_id: "cli-user".into(), text: text.into(), scope: aic_core::domain::ReadScope::tenants(tenants), mode };
     let a = agent.clone();
     let handle = tokio::spawn(async move { a.run(input, tx, CancellationToken::new()).await });
     let mut started_text = false;

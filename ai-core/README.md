@@ -49,6 +49,7 @@ Trên Windows nạp toolchain trước: `. scripts/rust-env.sh` (Git Bash).
 | `aic chat [--tenant t]` | Hội thoại nhiều lượt với agent |
 | `aic eval [file] [--judge]` | Chấm recall@k, tỉ lệ trích dẫn, từ chối đúng, faithfulness (LLM-judge) |
 | `aic stats` / `aic delete <media_id>` | Thống kê / xoá tài liệu |
+| `aic sync <nguồn> --tenant <id> [--label] [--acl] [--transport] [--limit N] [--max-mb 100] [--concurrency 4] [--timeout-s 180] [--retry-failed] [--dry-run]` | Đồng bộ cả một cây thư mục (thư viện số). Nguồn: thư mục / UNC, hoặc `ssh://user@host/abs/path` (một lệnh `find` để liệt kê + **một** luồng `tar` để kéo file, hợp với VPN chậm). Đường dẫn tài liệu = `<label> › thư mục › … › file`; tăng dần theo manifest `DATA_DIR/sync/<tenant>.json` (file mới/đổi, gỡ file đã xoá, cập nhật ACL thay đổi mà không trích chữ lại); ACL nguồn từ `acl.jsonl` (mặc định `<root>-acl/acl.jsonl` với nguồn ssh) lưu vào từng tài liệu; ghi chỉ mục theo lô, checkpoint mỗi 2000 file / 10 phút; chỉ in số liệu, lỗi ghi `DATA_DIR/sync/<tenant>-failures.log`. Xem `fe-agent/ops/docs/thu-vien-so.md` |
 
 Baseline v0 trên KB mẫu: recall@6 **100%**, citation **100%**, refusal **100%**, faithfulness **0.94**.
 

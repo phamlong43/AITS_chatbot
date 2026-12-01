@@ -1,6 +1,6 @@
 [package]
 name = "aic-sync"
-description = "Digital-library sync (SMB -> object store -> ingest) and OCR (timeline B3) - scaffold"
+description = "Digital-library sync (SMB -> object store -> ingest) and OCR (timeline B3)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,3 +9,6 @@ license.workspace = true
 aic-core.workspace = true
 async-trait.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tar = { version = "0.4", default-features = false }

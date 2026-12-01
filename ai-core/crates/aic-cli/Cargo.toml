@@ -15,6 +15,9 @@ aic-llm.workspace = true
 aic-ingest.workspace = true
 aic-rag.workspace = true
 aic-agent.workspace = true
+aic-sync = { path = "../aic-sync" }
+futures.workspace = true
+tokio-stream.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 clap.workspace = true
