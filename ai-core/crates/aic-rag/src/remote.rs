@@ -13,7 +13,7 @@ use serde_json::json;
 
 use crate::{
     retriever::Hit,
-    store::{DocMatch, GrepMatch},
+    store::{DocMatch, FolderInfo, GrepMatch},
 };
 
 #[derive(Clone)]
@@ -76,6 +76,10 @@ impl RemoteKnowledge {
 
     pub async fn grep(&self, pattern: &str, scope: &ReadScope, regex: bool, limit: usize) -> AicResult<Vec<(GrepMatch, Chunk)>> {
         self.post("grep", json!({ "pattern": pattern, "tenants": scope.tenants, "principals": scope.principals, "regex": regex, "limit": limit })).await
+    }
+
+    pub async fn browse(&self, scope: &ReadScope, folder: Option<&str>, file_limit: usize) -> AicResult<FolderInfo> {
+        self.post("browse", json!({ "folder": folder, "file_limit": file_limit, "tenants": scope.tenants, "principals": scope.principals })).await
     }
 
     pub async fn read_document(

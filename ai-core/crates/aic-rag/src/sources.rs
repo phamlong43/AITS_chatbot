@@ -11,11 +11,23 @@ pub struct SourceRegistry {
     order: Vec<(SourceRef, String)>,
     ordinals: HashMap<String, usize>,
     by_chunk: HashMap<String, usize>,
+    /// Metadata facts from folder/file tools (counts, listings) — given to the answer writer verbatim.
+    facts: Vec<String>,
 }
 
 impl SourceRegistry {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn add_fact(&mut self, fact: String) {
+        if !fact.trim().is_empty() && !self.facts.contains(&fact) {
+            self.facts.push(fact);
+        }
+    }
+
+    pub fn facts(&self) -> &[String] {
+        &self.facts
     }
 
     /// Register a chunk; returns its `D<n>` id (deduplicated by chunk id).

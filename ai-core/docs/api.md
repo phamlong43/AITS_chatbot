@@ -31,7 +31,7 @@ Mọi route trừ `/health` yêu cầu header `x-internal-key: $INTERNAL_API_KEY
 | `DELETE /v1/documents/{media_id}` | — | `{deleted}` |
 | `GET /v1/documents/{media_id}/content?tenants=a,b[&principals=…\|&acl=off][&section=]` | tenant bắt buộc; không đọc được ⇒ 404 | `{document, chunk_count, text}` |
 | `POST /v1/ask` | `{question, tenants, principals?, k?}` | trả lời không stream (debug) |
-| `POST /v1/knowledge/{retrieve,find,grep,read}` | `{…, tenants, principals?}` | truy vấn chỉ mục cho một ai-core khác (`KNOWLEDGE_URL`) |
+| `POST /v1/knowledge/{retrieve,find,grep,read,browse}` | `{…, tenants, principals?}` | truy vấn chỉ mục cho một ai-core khác (`KNOWLEDGE_URL`); `browse {folder?, file_limit?}` → `FolderInfo` (đếm theo cây thư mục) |
 
 **Phạm vi đọc (`ReadScope`)** — mọi đường lấy tài liệu đều lọc theo **tenant** và **ACL nguồn** (SID allow/deny của
 thư viện số, lưu ở `DocumentMeta.acl`): tài liệu đọc được khi không có ACL, hoặc một SID của người đọc nằm trong

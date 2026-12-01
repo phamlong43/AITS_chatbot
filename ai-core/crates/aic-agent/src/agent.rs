@@ -124,7 +124,7 @@ impl Agent {
         } else {
             input.text.clone()
         };
-        messages.push(ChatMessage::user(rag_prompts::answer_user_prompt(&q, &context)));
+        messages.push(ChatMessage::user(rag_prompts::answer_user_prompt_with_facts(&q, &context, registry.facts())));
 
         let (answer, finish, u) = self.stream_answer(&messages, tx, cancel).await?;
         usage.add(u);
@@ -268,6 +268,9 @@ impl Agent {
         match res {
             Ok(Ok(out)) => {
                 emit(tx, AgentEvent::ToolResult { id, name: call.name().into(), summary: out.summary, ok: true }).await;
+                if let Some(f) = out.facts {
+                    registry.add_fact(f);
+                }
                 out.observation
             }
             Ok(Err(e)) => {

@@ -137,6 +137,18 @@ async fn knowledge_read(State(st): S, Json(b): Json<ReadBody>) -> ApiResult<impl
     Ok(Json(aic_rag::ReadResult { meta, chunks, text }))
 }
 
+#[derive(Deserialize)]
+struct BrowseBody {
+    folder: Option<String>,
+    #[serde(flatten)]
+    scope: ReadScope,
+    file_limit: Option<usize>,
+}
+
+async fn knowledge_browse(State(st): S, Json(b): Json<BrowseBody>) -> ApiResult<impl IntoResponse> {
+    Ok(Json(st.retriever.browse(&b.scope, b.folder.as_deref(), b.file_limit.unwrap_or(30).clamp(1, 200)).await?))
+}
+
 async fn stats(State(st): S) -> impl IntoResponse {
     Json(st.store.stats())
 }
@@ -257,6 +269,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/knowledge/find", post(knowledge_find))
         .route("/v1/knowledge/grep", post(knowledge_grep))
         .route("/v1/knowledge/read", post(knowledge_read))
+        .route("/v1/knowledge/browse", post(knowledge_browse))
         .layer(middleware::from_fn_with_state(state.clone(), require_internal_key));
     Router::new()
         .route("/health", get(health))

@@ -21,7 +21,7 @@ use tracing::warn;
 
 use crate::{
     remote::RemoteKnowledge,
-    store::{DocMatch, GrepMatch, KnowledgeStore},
+    store::{DocMatch, FolderInfo, GrepMatch, KnowledgeStore},
 };
 
 const RRF_K: f32 = 60.0;
@@ -136,6 +136,15 @@ impl Retriever {
                 let matches = store.grep(pattern, scope, regex, limit)?;
                 Ok(matches.into_iter().filter_map(|m| store.chunk(m.chunk_index).map(|c| (m, c))).collect())
             }
+        }
+    }
+
+    /// Folder-tree counts / listing (ACL-filtered). See [`KnowledgeStore::browse`].
+    pub async fn browse(&self, scope: &ReadScope, folder: Option<&str>, file_limit: usize) -> AicResult<FolderInfo> {
+        require_tenants(scope)?;
+        match &self.backend {
+            Backend::Remote(r) => r.browse(scope, folder, file_limit).await,
+            Backend::Local { store, .. } => store.browse(scope, folder, file_limit),
         }
     }
 

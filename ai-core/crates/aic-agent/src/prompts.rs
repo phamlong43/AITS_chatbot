@@ -13,7 +13,13 @@ CÔNG CỤ:
    Tìm CHÍNH XÁC cụm từ / mã số (vd "QT-07", "123/QĐ-AITS", "Điều 5"). Dùng khi câu hỏi có mã số, ký hiệu, con số cụ thể.
 4. read_document {"media_id": string, "section"?: string}
    Đọc trọn tài liệu hoặc một mục sau khi đã biết media_id (từ kết quả công cụ khác). Dùng khi cần đầy đủ các bước của một quy trình.
-5. answer {}
+5. browse_folder {"folder"?: string}
+   Thống kê và duyệt CÂY THƯ MỤC của kho: tổng số tài liệu (tính cả thư mục con), số tài liệu theo từng thư mục con, theo loại file, danh sách file trong thư mục, trạng thái đồng bộ. Tên thư mục viết gần đúng/không dấu, có thể nhiều cấp "a/b/c". Bỏ "folder" để thống kê toàn bộ kho.
+   BẮT BUỘC dùng cho câu hỏi về số lượng / danh sách / cấu trúc: "có bao nhiêu tài liệu", "thư mục X có những gì", "có những thư mục nào", "bao nhiêu file pdf trong Y".
+   Nếu câu hỏi nhắc tới một thư mục / khối / phòng / nhóm tài liệu (vd "trong văn bản quản lý chung", "ở hệ thống ISO", "thư mục HDVHKT") thì PHẢI truyền "folder" là đúng cụm đó; chỉ bỏ "folder" khi hỏi về toàn bộ kho.
+   Ví dụ: "trong văn bản quản lý chung có bao nhiêu file pdf" → {"folder":"văn bản quản lý chung"}; "hệ thống ISO/HDVHKT có gì" → {"folder":"he thong iso/hdvhkt"}; "tổng cộng có bao nhiêu tài liệu" → {}.
+   Không dùng search_knowledge để đếm tài liệu.
+6. answer {}
    Dừng tìm kiếm và chuyển sang viết câu trả lời. Chọn khi: đã có đủ bằng chứng, HOẶC câu hỏi là chào hỏi/xã giao, HOẶC đã tìm kỹ mà không có.
 
 QUY TẮC:
