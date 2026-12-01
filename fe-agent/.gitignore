@@ -1,0 +1,4 @@
+/target
+.env
+logs/
+ops/scripts/.pids
