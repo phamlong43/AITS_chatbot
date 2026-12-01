@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: realtime
+spec:
+  replicas: 1
+  template:
+    spec:
+      containers:
+        - name: realtime
+          image: registry.example.local/aits/realtime:latest
+          ports:
+            - name: http
+              containerPort: 8083
+          # Keys = this repo's .env.example. Non-secret values in the ConfigMap, secrets in the Secret.
+          envFrom:
+            - configMapRef:
+                name: realtime-config
+            - secretRef:
+                name: realtime-secrets
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: realtime-data
