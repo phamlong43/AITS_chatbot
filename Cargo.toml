@@ -37,3 +37,6 @@ protoc-bin-vendored = "3"
 
 [profile.release]
 lto = "thin"
+
+[dev-dependencies]
+reqwest = { version = "0.12", default-features = false }

@@ -11,6 +11,7 @@ mod auth;
 mod config;
 mod error;
 mod http;
+mod infra; // scaffold adapters, not wired yet
 mod state;
 mod store;
 mod ui_stream;
