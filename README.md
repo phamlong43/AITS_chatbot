@@ -31,7 +31,7 @@ Quan hệ phụ thuộc (một chiều): `core ← llm ← ingest ← rag ← ag
 ## Chạy
 
 ```bash
-cp .env.example .env                       # sửa LLM_BASE_URL / EMBEDDING_BASE_URL nếu cần
+# cấu hình chung: ../.env (copy từ ../.env.example) — sửa LLM_BASE_URL / EMBEDDING_BASE_URL nếu cần
 cargo build --release
 ./target/release/aic ingest samples/kb --tenant general
 ./target/release/aic ask "QT-07 gồm những bước nào?"
