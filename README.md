@@ -26,7 +26,7 @@ realtime/
 ## Chạy
 
 ```bash
-cp .env.example .env      # JWT_SECRET phải trùng api-core
+# cấu hình chung: ../.env — JWT_SECRET khai báo 1 lần, dùng chung với api-core
 cargo run --release       # :8083 (ai-core có thể khởi động sau — kết nối lazy)
 ```
 

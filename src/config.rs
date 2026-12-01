@@ -16,11 +16,17 @@ fn env_str(k: &str, d: &str) -> String {
     std::env::var(k).ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| d.to_string())
 }
 
+/// Service-scoped key first (`REALTIME_X`, used in the shared platform `.env`), then the plain key `X`
+/// (standalone deployments where the service gets its own environment).
+fn env_scoped(key: &str, default: &str) -> String {
+    env_str(&format!("REALTIME_{key}"), &env_str(key, default))
+}
+
 impl Settings {
     pub fn from_env() -> anyhow::Result<Self> {
         let s = Self {
-            http_addr: env_str("HTTP_ADDR", "0.0.0.0:8083"),
-            data_dir: PathBuf::from(env_str("DATA_DIR", "./data")),
+            http_addr: env_scoped("HTTP_ADDR", "0.0.0.0:8083"),
+            data_dir: PathBuf::from(env_scoped("DATA_DIR", "./data")),
             jwt_secret: env_str("JWT_SECRET", "dev-jwt-secret-change-me-please-32bytes"),
             ai_core_grpc_url: env_str("AI_CORE_GRPC_URL", "http://127.0.0.1:50051"),
             agent_enabled_default: matches!(env_str("AGENT_ENABLED_DEFAULT", "true").to_lowercase().as_str(), "1" | "true" | "yes"),
