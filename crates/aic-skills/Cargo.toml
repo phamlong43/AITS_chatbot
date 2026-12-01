@@ -1,0 +1,11 @@
+[package]
+name = "aic-skills"
+description = "Skills, subagents and clarifying questions (timeline B9.14, B9.17-B9.30) - scaffold"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aic-core.workspace = true
+async-trait.workspace = true
+serde.workspace = true

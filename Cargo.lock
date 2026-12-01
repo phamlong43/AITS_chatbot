@@ -81,6 +81,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "aic-guard"
+version = "0.1.0"
+dependencies = [
+ "aic-core",
+ "async-trait",
+ "serde",
+]
+
+[[package]]
 name = "aic-ingest"
 version = "0.1.0"
 dependencies = [
@@ -113,6 +122,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "aic-memory"
+version = "0.1.0"
+dependencies = [
+ "aic-core",
+ "async-trait",
+ "serde",
+]
+
+[[package]]
 name = "aic-rag"
 version = "0.1.0"
 dependencies = [
@@ -128,6 +146,15 @@ dependencies = [
  "thiserror",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "aic-rerank"
+version = "0.1.0"
+dependencies = [
+ "aic-core",
+ "async-trait",
+ "serde",
 ]
 
 [[package]]
@@ -159,6 +186,33 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "aic-skills"
+version = "0.1.0"
+dependencies = [
+ "aic-core",
+ "async-trait",
+ "serde",
+]
+
+[[package]]
+name = "aic-sync"
+version = "0.1.0"
+dependencies = [
+ "aic-core",
+ "async-trait",
+ "serde",
+]
+
+[[package]]
+name = "aic-web"
+version = "0.1.0"
+dependencies = [
+ "aic-core",
+ "async-trait",
+ "serde",
 ]
 
 [[package]]

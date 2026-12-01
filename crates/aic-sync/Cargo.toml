@@ -1,0 +1,11 @@
+[package]
+name = "aic-sync"
+description = "Digital-library sync (SMB -> object store -> ingest) and OCR (timeline B3) - scaffold"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aic-core.workspace = true
+async-trait.workspace = true
+serde.workspace = true

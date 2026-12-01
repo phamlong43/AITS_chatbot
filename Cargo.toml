@@ -8,6 +8,13 @@ members = [
     "crates/aic-agent",
     "crates/aic-server",
     "crates/aic-cli",
+    # scaffolds (interfaces only, not wired yet) — see each crate README
+    "crates/aic-rerank",
+    "crates/aic-web",
+    "crates/aic-memory",
+    "crates/aic-skills",
+    "crates/aic-guard",
+    "crates/aic-sync",
 ]
 
 [workspace.package]
@@ -29,6 +36,7 @@ tokio-stream = "0.1"
 tokio-util = "0.7"
 futures = "0.3"
 async-stream = "0.3"
+async-trait = "0.1"
 
 # web / rpc
 axum = "0.8"
