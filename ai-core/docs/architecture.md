@@ -53,6 +53,19 @@ TurnInput{conversation_id, user_id, text, tenants, mode}
 | `find_documents {name}` | tìm file theo tên/đường dẫn, hỗ trợ `*`/`?` | metadata tài liệu |
 | `grep_documents {pattern,regex?}` | mã số, ký hiệu ("QT-07", "Điều 5") | text + breadcrumb, không dấu |
 | `read_document {media_id,section?}` | cần trọn một quy trình/mục | các chunk theo thứ tự gốc |
+| `browse_folder {folder?}` | số lượng / danh sách / cấu trúc ("bao nhiêu tài liệu", "thư mục a/b/c có gì", "bao nhiêu file pdf trong X") | đếm theo cây thư mục từ đường dẫn tài liệu (khớp tên gần đúng, không dấu, nhiều cấp; bỏ dần phần đầu không khớp), thư mục con + số lượng, theo loại file, file trực tiếp, trạng thái đồng bộ — **đã lọc ACL** |
+
+**Vector (BGE-M3, 1024 chiều) lưu int8:** mỗi đoạn một `QVector {scale, data: [i8; 1024]}` (1 KiB thay vì 4 KiB
+float32), ghi trong `chunks.jsonl` dạng `"qv": "<scale>:<base64>"`; truy vấn được lượng tử hoá giống vậy và chấm
+bằng tích vô hướng số nguyên (sai lệch cosine < 0,01). ~1 triệu đoạn ≈ 1 GiB RAM. Tìm dense áp tenant + ACL trước khi
+xếp hạng, gộp với BM25 bằng RRF. Vector float cũ trong file vẫn đọc được (tự lượng tử hoá khi nạp).
+`aic embed` bổ sung vector cho đoạn còn thiếu mà không trích chữ lại.
+
+**Dữ liệu thư mục tới bước viết câu trả lời:** kết quả `browse_folder` / `find_documents` được giữ trong
+`SourceRegistry::facts` và đưa vào prompt trả lời thành mục "DỮ LIỆU THƯ MỤC" ngay trước câu hỏi (bước viết chỉ thấy
+các đoạn `[Dn]` ⇒ trước đây model tự đếm số nguồn trích dẫn và trả lời sai số lượng). Quy tắc 7 của `ANSWER_SYSTEM`:
+số lượng/danh sách lấy từ mục này, không gắn `[Dn]`. Kết quả "không tìm thấy thư mục" chỉ báo cho bước lập kế hoạch,
+không vào mục dữ liệu.
 
 **Context cho câu trả lời** (`SourceRegistry::render_context`): nguồn được nhóm theo tài liệu và sắp theo
 thứ tự gốc, mỗi đoạn mang heading lá (`### Điều 5…`) ⇒ model liên kết được "số hiệu ở đầu văn bản" với

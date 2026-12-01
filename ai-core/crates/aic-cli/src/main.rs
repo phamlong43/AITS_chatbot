@@ -3,6 +3,7 @@
 //! Works directly on `DATA_DIR` (no server needed). After `ingest` it asks a
 //! running server to reload its index (best-effort).
 
+mod embed;
 mod eval;
 mod sync;
 
@@ -96,6 +97,51 @@ enum Cmd {
         #[arg(long)]
         limit: Option<usize>,
     },
+    /// Embed (BGE-M3) every chunk that has no dense vector yet — no re-extraction. Incremental.
+    Embed {
+        /// Only this tenant (default: all).
+        #[arg(long)]
+        tenant: Option<String>,
+        /// Chunks per request group.
+        #[arg(long, default_value_t = 256)]
+        group: usize,
+        /// Groups in flight.
+        #[arg(long, default_value_t = 4)]
+        concurrency: usize,
+        /// Embed at most N chunks this run.
+        #[arg(long)]
+        limit: Option<usize>,
+    },
+}
+
+/// One writer at a time: `aic sync` / `aic embed` / `aic ingest` each load the whole index, change it in
+/// memory and rewrite it — two of them in parallel would overwrite each other's work.
+struct WriterLock(std::path::PathBuf);
+
+impl WriterLock {
+    fn acquire(data_dir: &Path) -> anyhow::Result<Self> {
+        let dir = data_dir.join("index");
+        std::fs::create_dir_all(&dir)?;
+        let path = dir.join(".aic-writer.lock");
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(mut f) => {
+                use std::io::Write as _;
+                let _ = writeln!(f, "pid {} since {}", std::process::id(), chrono::Utc::now().to_rfc3339());
+                Ok(Self(path))
+            }
+            Err(_) => anyhow::bail!(
+                "another aic writer is running ({}: {}). If it crashed, delete that file and retry.",
+                path.display(),
+                std::fs::read_to_string(&path).unwrap_or_default().trim()
+            ),
+        }
+    }
+}
+
+impl Drop for WriterLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
 }
 
 struct Ctx {
@@ -134,6 +180,13 @@ async fn main() -> anyhow::Result<()> {
         .with_target(false)
         .init();
     let cli = Cli::parse();
+    let writes = match &cli.cmd {
+        Cmd::Sync { dry_run, .. } => !dry_run,
+        Cmd::Embed { .. } | Cmd::Ingest { .. } | Cmd::Delete { .. } => true,
+        _ => false,
+    };
+    // take the lock before loading the index so we never start from a state another writer is replacing
+    let _lock = if writes { Some(WriterLock::acquire(&Settings::load()?.data_dir)?) } else { None };
     let ctx = Ctx::build()?;
     match cli.cmd {
         Cmd::Ingest { path, tenant } => ingest(&ctx, &path, &tenant).await,
@@ -163,6 +216,12 @@ async fn main() -> anyhow::Result<()> {
             if !dry_run {
                 notify_server_reload(&ctx.settings).await;
             }
+            Ok(())
+        }
+        Cmd::Embed { tenant, group, concurrency, limit } => {
+            let embedder = EmbeddingClient::new(ctx.settings.embedding.clone())?;
+            embed::run(ctx.store.clone(), embedder, embed::EmbedArgs { tenant, group, concurrency, limit }).await?;
+            notify_server_reload(&ctx.settings).await;
             Ok(())
         }
     }

@@ -15,8 +15,8 @@
 | `LLM_MAX_TOKENS` | `4096` | Trần token đầu ra |
 | `LLM_MAX_CONCURRENCY` | `16` | Semaphore gọi LLM |
 | `LLM_MAX_RETRIES` / `LLM_TIMEOUT_S` | `3` / `300` | Retry (429/5xx/mạng) với backoff mũ; timeout mỗi request |
-| `EMBEDDING_BASE_URL` | — (tắt) | Endpoint BGE-M3 trên DGX, ví dụ `http://dgx:8000/v1` |
-| `EMBEDDING_MODEL` | `BAAI/bge-m3` | Tên model embedding |
+| `EMBEDDING_BASE_URL` | — (tắt) | Endpoint BGE-M3 trên DGX: `http://10.10.4.33:8010/v1` (container `llm-bge-m3-min`) |
+| `EMBEDDING_MODEL` | `BAAI/bge-m3` | Tên model embedding — với container trên DGX là `bge-m3` (served-model-name) |
 | `EMBEDDING_BATCH_SIZE` / `EMBEDDING_MAX_CONCURRENCY` | `32` / `8` | |
 | `RAG_TOP_K` | `6` | Số chunk đưa vào câu trả lời |
 | `RAG_CHUNK_SIZE` / `RAG_CHUNK_OVERLAP` | `1200` / `150` | Ký tự; overlap < size |

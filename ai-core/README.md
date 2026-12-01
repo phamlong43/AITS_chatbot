@@ -21,8 +21,7 @@ ai-core/
 │   ├── aic-agent/              # Agent ReAct: contextualize, tools, stream answer, self-check, compaction
 │   ├── aic-server/             # binary `ai-core-server`: gRPC + HTTP nội bộ + ingest worker
 │   └── aic-cli/                # binary `aic`: ingest / ask / chat / eval / stats / delete
-├── eval/golden.jsonl           # bộ câu hỏi chuẩn (B4) — kết quả ở eval/results/
-├── samples/kb/                 # tài liệu mẫu (đánh dấu TÀI LIỆU MẪU)
+├── eval/                       # bộ câu hỏi chuẩn (B4) — định dạng trong eval/README.md, kết quả ở eval/results/
 └── docs/                       # architecture, api, configuration, development
 ```
 
@@ -33,8 +32,8 @@ Quan hệ phụ thuộc (một chiều): `core ← llm ← ingest ← rag ← ag
 ```bash
 cp .env.example .env                       # sửa LLM_BASE_URL / EMBEDDING_BASE_URL nếu cần
 cargo build --release
-./target/release/aic ingest samples/kb --tenant general
-./target/release/aic ask "QT-07 gồm những bước nào?"
+# nạp tài liệu: thư viện số bằng `aic sync` (xem fe-agent/ops/docs/thu-vien-so.md) hoặc một thư mục bằng `aic ingest`
+./target/release/aic ask "<câu hỏi>" --tenant thu-vien-so
 ./target/release/ai-core-server            # gRPC :50051, HTTP :8081
 ```
 
@@ -49,9 +48,15 @@ Trên Windows nạp toolchain trước: `. scripts/rust-env.sh` (Git Bash).
 | `aic chat [--tenant t]` | Hội thoại nhiều lượt với agent |
 | `aic eval [file] [--judge]` | Chấm recall@k, tỉ lệ trích dẫn, từ chối đúng, faithfulness (LLM-judge) |
 | `aic stats` / `aic delete <media_id>` | Thống kê / xoá tài liệu |
+| `aic embed [--tenant t] [--group 256] [--concurrency 4] [--limit N]` | Nhúng BGE-M3 cho mọi đoạn **chưa có vector** (không trích chữ/chia đoạn lại); vector lưu int8 (1 KiB/đoạn); chạy lại = làm tiếp phần thiếu; checkpoint mỗi 10 phút; xong thì báo server nạp lại |
 | `aic sync <nguồn> --tenant <id> [--label] [--acl] [--transport] [--limit N] [--max-mb 100] [--concurrency 4] [--timeout-s 180] [--retry-failed] [--dry-run]` | Đồng bộ cả một cây thư mục (thư viện số). Nguồn: thư mục / UNC, hoặc `ssh://user@host/abs/path` (một lệnh `find` để liệt kê + **một** luồng `tar` để kéo file, hợp với VPN chậm). Đường dẫn tài liệu = `<label> › thư mục › … › file`; tăng dần theo manifest `DATA_DIR/sync/<tenant>.json` (file mới/đổi, gỡ file đã xoá, cập nhật ACL thay đổi mà không trích chữ lại); ACL nguồn từ `acl.jsonl` (mặc định `<root>-acl/acl.jsonl` với nguồn ssh) lưu vào từng tài liệu; ghi chỉ mục theo lô, checkpoint mỗi 2000 file / 10 phút; chỉ in số liệu, lỗi ghi `DATA_DIR/sync/<tenant>-failures.log`. Xem `fe-agent/ops/docs/thu-vien-so.md` |
 
-Baseline v0 trên KB mẫu: recall@6 **100%**, citation **100%**, refusal **100%**, faithfulness **0.94**.
+`aic sync`, `aic embed`, `aic ingest`, `aic delete` giữ khoá `DATA_DIR/index/.aic-writer.lock` — chỉ một tiến trình ghi chỉ
+mục tại một thời điểm (mỗi lệnh nạp toàn bộ chỉ mục rồi ghi đè; chạy song song sẽ mất dữ liệu của nhau). Nếu tiến
+trình bị dừng đột ngột, xoá file khoá rồi chạy lại.
+
+Chưa có baseline trên dữ liệu thật: bộ câu hỏi mẫu và tài liệu mẫu tự sinh đã được xoá; cần bộ câu hỏi nghiệp vụ
+(xem `eval/README.md`).
 
 ## Tài liệu
 
