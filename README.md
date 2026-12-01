@@ -38,7 +38,7 @@ cargo build --release
 ./target/release/ai-core-server            # gRPC :50051, HTTP :8081
 ```
 
-Trên Windows nạp toolchain trước: `. ../scripts/rust-env.sh` (Git Bash).
+Trên Windows nạp toolchain trước: `. scripts/rust-env.sh` (Git Bash).
 
 ## CLI `aic`
 

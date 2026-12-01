@@ -3,7 +3,7 @@
 ## Build & test
 
 ```bash
-. ../scripts/rust-env.sh        # Windows/Git Bash: Rust GNU + mingw trên PATH
+. scripts/rust-env.sh           # Windows/Git Bash: Rust GNU + mingw trên PATH
 cargo build                     # debug
 cargo test                      # unit test toàn workspace
 cargo clippy --all-targets      # lint
