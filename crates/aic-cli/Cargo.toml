@@ -1,0 +1,28 @@
+[package]
+name = "aic-cli"
+description = "ai-core developer CLI: ingest a folder, ask with citations, interactive chat, run the golden eval set"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "aic"
+path = "src/main.rs"
+
+[dependencies]
+aic-core.workspace = true
+aic-llm.workspace = true
+aic-ingest.workspace = true
+aic-rag.workspace = true
+aic-agent.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+reqwest.workspace = true

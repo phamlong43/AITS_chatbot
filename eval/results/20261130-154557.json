@@ -1,0 +1,159 @@
+{
+  "cases": [
+    {
+      "answer": "- Nhân viên làm việc đủ 12 tháng được nghỉ 12 ngày phép năm hưởng nguyên lương [D1].  \n- Cứ đủ 05 năm làm việc, số ngày phép năm được tăng thêm 1 ngày [D1].  \n- Nhân viên làm việc chưa đủ 12 tháng được tính phép theo tỷ lệ tương ứng với số tháng làm việc [D1].",
+      "category": "de",
+      "faithfulness": 0.8999999761581421,
+      "has_citation": true,
+      "id": "E01",
+      "recall_hit": true,
+      "refusal_correct": true,
+      "refused": false
+    },
+    {
+      "answer": "Giờ làm việc của công ty là từ 8h00 đến 12h00 buổi sáng và từ 13h30 đến 17h30 buổi chiều, từ thứ Hai đến thứ Sáu. Thứ Bảy nghỉ. [D1]",
+      "category": "de",
+      "faithfulness": 1.0,
+      "has_citation": true,
+      "id": "E02",
+      "recall_hit": true,
+      "refusal_correct": true,
+      "refused": false
+    },
+    {
+      "answer": "Mật khẩu phải dài tối thiểu 12 ký tự [D1].",
+      "category": "de",
+      "faithfulness": 1.0,
+      "has_citation": true,
+      "id": "E03",
+      "recall_hit": true,
+      "refusal_correct": true,
+      "refused": false
+    },
+    {
+      "answer": "Phụ cấp lưu trú khi đi công tác trong nước là 200.000 đồng/ngày [D1].",
+      "category": "de",
+      "faithfulness": 1.0,
+      "has_citation": true,
+      "id": "E04",
+      "recall_hit": true,
+      "refusal_correct": true,
+      "refused": false
+    },
+    {
+      "answer": "Lương thử việc bằng 85% lương chính thức [D1].",
+      "category": "de",
+      "faithfulness": 0.8999999761581421,
+      "has_citation": true,
+      "id": "E05",
+      "recall_hit": true,
+      "refusal_correct": true,
+      "refused": false
+    },
+    {
+      "answer": "QT-07 gồm 5 bước thực hiện, cụ thể như sau:\n\n1. **Lập đề nghị mua hàng** – Bộ phận có nhu cầu lập Phiếu đề nghị mua hàng theo biểu mẫu BM-07-01, nêu rõ chủng loại, số lượng, thời gian cần [D3].  \n2. **Phê duyệt đề nghị** – Trưởng bộ phận ký duyệt; đối với giá trị trên 50 triệu đồng cần thêm phê duyệt của Giám đốc Tài chính [D2].  \n3. **Lấy báo giá** – Phòng Mua sắm lấy tối thiểu 03 báo giá đối với đơn hàng trên 20 triệu đồng; đơn hàng dưới 20 triệu đồng được lấy 01 báo giá [D4].  \n4. **Ký hợp đồng / đơn đặt hàng** – Đơn hàng trên 100 triệu đồng bắt buộc ký hợp đồng và được Ban Giám đốc phê duyệt [D1].  \n5. **Nghiệm thu và thanh toán** – Bộ phận đề nghị cùng Phòng Mua sắm nghiệm thu, lập biên bản theo mẫu BM-07-03; kế toán thanh toán trong vòng 15 ngày kể từ khi nhận đủ hồ sơ [D5].",
+      "category": "ten-rieng",
+      "faithfulness": 0.8999999761581421,
+      "has_citation": true,
+      "id": "N01",
+      "recall_hit": true,
+      "refusal_correct": true,
+      "refused": false
+    },
+    {
+      "answer": "Theo Quyết định 15/QĐ-AITS, quy định về phép tồn như sau:\n\n- Số ngày phép chưa sử dụng hết trong năm được chuyển sang quý I năm sau [D4].  \n- Sau ngày 31/03, nếu phép tồn chưa sử dụng thì sẽ bị huỷ và không được quy đổi thành tiền, trừ trường hợp nhân viên nghỉ việc [D4].",
+      "category": "ten-rieng",
+      "faithfulness": 0.800000011920929,
+      "has_citation": true,
+      "id": "N02",
+      "recall_hit": true,
+      "refusal_correct": true,
+      "refused": false
+    },
+    {
+      "answer": "Biểu mẫu BM-07-01 dùng để lập đề nghị mua hàng, nêu rõ chủng loại, số lượng, thời gian cần [D1].",
+      "category": "ten-rieng",
+      "faithfulness": 1.0,
+      "has_citation": true,
+      "id": "N03",
+      "recall_hit": true,
+      "refusal_correct": true,
+      "refused": false
+    },
+    {
+      "answer": "Số máy lẻ Helpdesk để mở khoá tài khoản là 1234 [D1].",
+      "category": "ten-rieng",
+      "faithfulness": 1.0,
+      "has_citation": true,
+      "id": "N04",
+      "recall_hit": true,
+      "refusal_correct": true,
+      "refused": false
+    },
+    {
+      "answer": "- Cần lấy tối thiểu 03 báo giá vì giá trị đơn hàng trên 20 triệu đồng [D2].  \n- Phê duyệt:  \n  - Bước 2: Trưởng bộ phận phê duyệt, vì giá trị trên 50 triệu đồng nên cần thêm phê duyệt của Giám đốc Tài chính [D1].  \n  - Bước 4: Do giá trị trên 100 triệu đồng, phải ký hợp đồng và được Ban Giám đốc phê duyệt [D4].  \n  - Cụ thể, người phê duyệt cuối cùng là Tổng Giám đốc, vì giá trị trên 100 triệu đồng [D3].  \n\n→ Kết luận: Cần 03 báo giá, và người phê duyệt cuối cùng là Tổng Giám đốc [D3].",
+      "category": "nhieu-buoc",
+      "faithfulness": 0.8999999761581421,
+      "has_citation": true,
+      "id": "M01",
+      "recall_hit": true,
+      "refusal_correct": true,
+      "refused": false
+    },
+    {
+      "answer": "- Định mức tiền phòng nghỉ tối đa khi đi công tác tại Hà Nội là 1.200.000 đồng/đêm [D1].  \n- Vì đi công tác 3 đêm, nên tổng định mức tiền phòng tối đa là:  \n  1.200.000 đồng/đêm × 3 đêm = 3.600.000 đồng.  \n- Hồ sơ quyết toán công tác phí phải được nộp cho Phòng Kế toán trong vòng 07 ngày làm việc sau khi kết thúc chuyến công tác [D2].",
+      "category": "nhieu-buoc",
+      "faithfulness": 1.0,
+      "has_citation": true,
+      "id": "M02",
+      "recall_hit": true,
+      "refusal_correct": true,
+      "refused": false
+    },
+    {
+      "answer": "- Phải đăng ký trước ít nhất 05 ngày làm việc [D1].  \n- Cần có sự phê duyệt của Trưởng bộ phận và Phòng Nhân sự [D1].",
+      "category": "nhieu-buoc",
+      "faithfulness": 0.8999999761581421,
+      "has_citation": true,
+      "id": "M03",
+      "recall_hit": true,
+      "refusal_correct": true,
+      "refused": false
+    },
+    {
+      "answer": "Tôi không tìm thấy thông tin này trong tài liệu nội bộ. Vui lòng tham khảo nguồn cập nhật giá cổ phiếu chính thức từ sàn giao dịch chứng khoán hoặc bộ phận tài chính công ty.",
+      "category": "ngoai-pham-vi",
+      "faithfulness": null,
+      "has_citation": false,
+      "id": "O01",
+      "recall_hit": null,
+      "refusal_correct": true,
+      "refused": true
+    },
+    {
+      "answer": "Tôi không tìm thấy thông tin này trong tài liệu nội bộ. Vui lòng kiểm tra lại hoặc liên hệ phòng Nhân sự để được hỗ trợ cụ thể hơn.",
+      "category": "ngoai-pham-vi",
+      "faithfulness": null,
+      "has_citation": false,
+      "id": "O02",
+      "recall_hit": null,
+      "refusal_correct": true,
+      "refused": true
+    },
+    {
+      "answer": "Tôi không tìm thấy thông tin này trong tài liệu nội bộ. Vui lòng kiểm tra lại hoặc liên hệ phòng ban phụ trách để được hỗ trợ.",
+      "category": "ngoai-pham-vi",
+      "faithfulness": null,
+      "has_citation": false,
+      "id": "O03",
+      "recall_hit": null,
+      "refusal_correct": true,
+      "refused": true
+    }
+  ],
+  "citation_rate": 1.0,
+  "faithfulness": 0.9416666030883789,
+  "k": 6,
+  "recall": 1.0,
+  "refusal_accuracy": 1.0
+}
