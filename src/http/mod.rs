@@ -5,6 +5,7 @@ mod auth;
 mod departments;
 mod documents;
 mod internal;
+mod swagger;
 mod users;
 
 use std::sync::Arc;
@@ -58,6 +59,7 @@ pub fn router(state: Arc<AppState>) -> Router {
 
     Router::new()
         .route("/health", get(health))
+        .merge(swagger::routes())
         .nest("/api/v1", api)
         .nest("/internal/v1", internal::router(state.clone()))
         .layer(DefaultBodyLimit::max(max_body))
