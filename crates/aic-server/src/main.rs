@@ -9,6 +9,7 @@ mod grpc;
 mod http;
 mod ingest;
 mod state;
+mod swagger;
 
 pub mod pb {
     tonic::include_proto!("aits.inference.v1");

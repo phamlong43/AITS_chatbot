@@ -189,6 +189,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .layer(middleware::from_fn_with_state(state.clone(), require_internal_key));
     Router::new()
         .route("/health", get(health))
+        .merge(crate::swagger::routes())
         .merge(internal)
         .layer(DefaultBodyLimit::max(100 * 1024 * 1024))
         .layer(TraceLayer::new_for_http())

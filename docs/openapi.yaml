@@ -1,0 +1,205 @@
+openapi: 3.0.3
+info:
+  title: AITS ai-core (HTTP nội bộ)
+  version: 0.1.0
+  description: |
+    API nội bộ của ai-core (api-core và người vận hành dùng). Chat thật đi qua gRPC
+    `aits.inference.v1.InferenceService` ở cổng 50051 (xem `proto/aits/inference/v1/inference.proto`).
+
+    **Cách thử:** bấm **Authorize** → nhập giá trị `INTERNAL_API_KEY` trong `ai-core/.env`
+    (mặc định dev: `dev-internal-key-change-me`).
+servers:
+  - url: /
+tags:
+  - name: ingest
+  - name: documents
+  - name: rag
+  - name: ops
+security:
+  - internalKey: []
+
+paths:
+  /health:
+    get:
+      tags: [ops]
+      security: []
+      summary: Health check
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              example: { status: ok, llm_model: qwen3-30b-a3b-instruct, embeddings: false, documents: 6, chunks: 29 }
+
+  /v1/stats:
+    get:
+      tags: [ops]
+      summary: Số tài liệu / chunk / vector, danh sách tenant
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+
+  /v1/admin/reload:
+    post:
+      tags: [ops]
+      summary: Nạp lại index từ đĩa (sau khi ingest bằng CLI)
+      responses:
+        "200": { description: OK }
+
+  /v1/ingest:
+    post:
+      tags: [ingest]
+      summary: Đưa tài liệu vào hàng đợi index (chạy nền)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tenant_id, file_name, content_base64]
+              properties:
+                media_id: { type: string, description: Bỏ trống ⇒ tự sinh }
+                tenant_id: { type: string, example: general }
+                file_name: { type: string, example: quy-che.md }
+                path: { type: string, description: "Breadcrumb, vd `ISO › Mua hàng`" }
+                content_base64: { type: string, format: byte }
+      responses:
+        "202": { description: Đã nhận, content: { application/json: { schema: { $ref: "#/components/schemas/IngestStatus" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /v1/ingest/{media_id}:
+    parameters: [{ $ref: "#/components/parameters/MediaId" }]
+    get:
+      tags: [ingest]
+      summary: Trạng thái index của một tài liệu
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/IngestStatus" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /v1/ingest/status:
+    post:
+      tags: [ingest]
+      summary: Trạng thái index nhiều tài liệu
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [media_ids]
+              properties:
+                media_ids: { type: array, items: { type: string } }
+      responses:
+        "200":
+          description: Map media_id → IngestStatus
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: { $ref: "#/components/schemas/IngestStatus" } }
+
+  /v1/documents:
+    get:
+      tags: [documents]
+      summary: Tài liệu đã index trong các tenant (bắt buộc truyền tenant)
+      parameters: [{ $ref: "#/components/parameters/Tenants" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/DocumentMeta" } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /v1/documents/{media_id}:
+    parameters: [{ $ref: "#/components/parameters/MediaId" }]
+    delete:
+      tags: [documents]
+      summary: Gỡ tài liệu khỏi kho RAG
+      responses:
+        "200": { description: OK, content: { application/json: { example: { deleted: true } } } }
+
+  /v1/documents/{media_id}/content:
+    parameters:
+      - { $ref: "#/components/parameters/MediaId" }
+      - { $ref: "#/components/parameters/Tenants" }
+      - { name: section, in: query, schema: { type: string }, description: Chỉ lấy một mục }
+    get:
+      tags: [documents]
+      summary: Toàn văn tài liệu (sai tenant ⇒ 404)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  document: { $ref: "#/components/schemas/DocumentMeta" }
+                  chunk_count: { type: integer }
+                  text: { type: string }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /v1/ask:
+    post:
+      tags: [rag]
+      summary: Hỏi đáp RAG 1 bước, không stream (debug)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question, tenants]
+              properties:
+                question: { type: string, example: "Phụ cấp lưu trú là bao nhiêu?" }
+                tenants: { type: array, items: { type: string }, example: [general] }
+                k: { type: integer, example: 6 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  answer: { type: string }
+                  cited: { type: array, items: { type: object, additionalProperties: true } }
+                  retrieved: { type: array, items: { type: object, additionalProperties: true } }
+                  usage: { type: object, additionalProperties: true }
+
+components:
+  securitySchemes:
+    internalKey: { type: apiKey, in: header, name: x-internal-key }
+  parameters:
+    MediaId: { name: media_id, in: path, required: true, schema: { type: string } }
+    Tenants:
+      name: tenants
+      in: query
+      required: true
+      description: Danh sách tenant, cách nhau bởi dấu phẩy
+      schema: { type: string, example: general }
+  responses:
+    Error:
+      description: Lỗi
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+  schemas:
+    IngestStatus:
+      type: object
+      properties:
+        media_id: { type: string }
+        tenant_id: { type: string }
+        file_name: { type: string }
+        state: { type: string, enum: [PENDING, PROCESSING, DONE, FAILED] }
+        error: { type: string, nullable: true }
+        chunk_count: { type: integer }
+    DocumentMeta:
+      type: object
+      properties:
+        media_id: { type: string }
+        tenant_id: { type: string }
+        file_name: { type: string }
+        path: { type: string, nullable: true }
+        sha256: { type: string }
+        size_bytes: { type: integer }
+        chunk_count: { type: integer }
+        chunker_version: { type: string }
+        indexed_at: { type: string, format: date-time }
