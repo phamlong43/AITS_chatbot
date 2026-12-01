@@ -115,12 +115,20 @@ pub async fn login(State(st): S, Json(b): Json<LoginBody>) -> ApiResult<Json<Tok
         }
     }
     // Company directory account
-    let ident = st.directory.authenticate(&username, &b.password)?;
+    let ident = st.directory.authenticate(&username, &b.password).await?;
     let existing = st.store.read(|db| db.users.iter().find(|u| u.username.as_deref() == Some(ident.username.as_str())).cloned());
     let user = match existing {
         Some(u) => u,
-        None => create_user(&st, Some(ident.username), ident.email, ident.display_name, AuthProvider::Ldap)?,
+        None => create_user(&st, Some(ident.username.clone()), ident.email.clone(), ident.display_name.clone(), AuthProvider::Ldap)?,
     };
+    if !user.active {
+        return Err(ApiError::Unauthorized("tài khoản đã bị khoá".into()));
+    }
+    // refresh AD group membership at every login (drives source-ACL filtering)
+    let (uid, sids) = (user.id.clone(), ident.sids);
+    st.store.write(|db| {
+        db.principals.insert(uid, sids);
+    })?;
     Ok(Json(issue(&st, &user)?))
 }
 

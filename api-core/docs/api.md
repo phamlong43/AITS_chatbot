@@ -47,7 +47,22 @@ Lỗi luôn có dạng `{"error": "...", "status": <code>}`.
 
 ## Nội bộ (ai-core → api-core)
 
-| `GET /internal/v1/users/{user_id}/tenants` | header `x-internal-key` | `{user_id, tenants:[…]}` · user không tồn tại/khoá ⇒ `404` |
+| `GET /internal/v1/users/{user_id}/tenants` | header `x-internal-key` | `{user_id, tenants:[…], principals:[SID…], acl_bypass}` · user không tồn tại/khoá ⇒ `404` |
+
+`principals` = SID AD của user (lấy lúc đăng nhập LDAP: `objectSid` + `tokenGroups`) + `S-1-1-0` (Everyone) +
+`S-1-5-11` (Authenticated Users); user local/OTP ⇒ `[]` (chỉ thấy tài liệu không có ACL nguồn).
+`acl_bypass = true` chỉ với admin của ứng dụng. ai-core dùng hai trường này để lọc theo ACL của thư viện số;
+thiếu trường ⇒ ai-core coi như `principals=[]`, `acl_bypass=false` (fail-closed).
+
+## Đăng nhập AD (LDAP)
+
+`POST /api/v1/auth/login` với `provider: "ldap"` (hoặc tài khoản không phải local): bind bằng `AITS\<username>`
+qua TLS (StartTLS / LDAPS), đọc `sAMAccountName`, `mail`, `displayName`, `objectSid`, `tokenGroups`; tạo user
+`provider=ldap` nếu chưa có và làm mới SID mỗi lần đăng nhập. Sai mật khẩu ⇒ `401`; DC không tới được ⇒ `503`
+(admin local vẫn đăng nhập được). Cấu hình: `LDAP_URL`, `LDAP_DOMAIN`, `LDAP_BASE_DN`, `LDAP_STARTTLS`,
+`LDAP_TIMEOUT_SECS` (xem `.env.example`).
+
+Danh sách tài liệu nạp ngoài (`external`) và xem toàn văn cũng lọc theo `principals` của người xem.
 |---|---|---|
 
 ## Ví dụ

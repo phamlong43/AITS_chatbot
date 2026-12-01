@@ -3,7 +3,7 @@ use tracing::info;
 
 use crate::{
     auth::{
-        ldap::{DirectoryAuth, UnconfiguredDirectory},
+        ldap::Directory,
         password,
     },
     config::Settings,
@@ -15,7 +15,7 @@ pub struct AppState {
     pub settings: Settings,
     pub store: Store,
     pub ai_core: AiCoreClient,
-    pub directory: Box<dyn DirectoryAuth>,
+    pub directory: Directory,
 }
 
 impl AppState {
@@ -23,7 +23,7 @@ impl AppState {
         let store = Store::open(&settings.data_dir)?;
         std::fs::create_dir_all(settings.data_dir.join("files"))?;
         let ai_core = AiCoreClient::new(settings.ai_core_http_url.clone(), settings.internal_api_key.clone())?;
-        let directory = Box::new(UnconfiguredDirectory { url: settings.ldap_url.clone(), domain: settings.ldap_domain.clone() });
+        let directory = Directory::from_settings(settings.ldap_settings());
         let state = Self { settings, store, ai_core, directory };
         state.seed()?;
         Ok(state)

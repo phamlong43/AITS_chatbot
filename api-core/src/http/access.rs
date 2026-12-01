@@ -28,6 +28,34 @@ pub fn readable_tenants(db: &Db, user_id: &str, public_tenant: &str) -> Vec<Stri
     v
 }
 
+/// Well-known SIDs every authenticated domain user carries in a Windows token.
+pub const EVERYONE_SID: &str = "S-1-1-0";
+pub const AUTHENTICATED_USERS_SID: &str = "S-1-5-11";
+
+/// SIDs used to evaluate source-document ACLs (digital library) for `user_id`.
+/// * `None`  — ACLs not enforced: app admins (break-glass account included).
+/// * `Some`  — directory users: their AD SIDs + Everyone + Authenticated Users;
+///   local/OTP users: empty ⇒ they only see documents without a source ACL (fail-closed).
+pub fn read_principals(db: &Db, user_id: &str) -> Option<Vec<String>> {
+    // unknown user ⇒ no SIDs (never "not enforced")
+    let Some(user) = db.users.iter().find(|u| u.id == user_id) else { return Some(Vec::new()) };
+    if user.role == SystemRole::Admin {
+        return None;
+    }
+    match db.principals.get(user_id) {
+        Some(sids) if !sids.is_empty() => {
+            let mut v = sids.clone();
+            for s in [EVERYONE_SID, AUTHENTICATED_USERS_SID] {
+                if !v.iter().any(|x| x == s) {
+                    v.push(s.to_string());
+                }
+            }
+            Some(v)
+        }
+        _ => Some(Vec::new()),
+    }
+}
+
 /// Must be a member (or admin). Non-members get 404 — no existence leak.
 pub fn require_member(db: &Db, dept: &str, user: &AuthUser) -> ApiResult<MemberRole> {
     if !db.departments.iter().any(|d| d.id == dept) {
@@ -43,5 +71,40 @@ pub fn require_owner(db: &Db, dept: &str, user: &AuthUser) -> ApiResult<()> {
     match require_member(db, dept, user)? {
         MemberRole::Owner => Ok(()),
         MemberRole::Member => Err(ApiError::Forbidden("requires department owner".into())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::{AuthProvider, User};
+
+    fn user(id: &str, role: SystemRole, provider: AuthProvider) -> User {
+        User {
+            id: id.into(),
+            username: Some(id.into()),
+            email: format!("{id}@aits.vn"),
+            name: id.into(),
+            role,
+            provider,
+            active: true,
+            created_at: chrono::Utc::now(),
+        }
+    }
+
+    #[test]
+    fn read_principals_rules() {
+        let mut db = Db::default();
+        db.users.push(user("admin", SystemRole::Admin, AuthProvider::Local));
+        db.users.push(user("alice", SystemRole::User, AuthProvider::Ldap));
+        db.users.push(user("otp", SystemRole::User, AuthProvider::Otp));
+        db.principals.insert("alice".into(), vec!["S-1-5-21-1-1001".into(), "S-1-5-21-1-513".into()]);
+
+        assert_eq!(read_principals(&db, "admin"), None, "app admin bypasses source ACLs");
+        let alice = read_principals(&db, "alice").unwrap();
+        assert!(alice.contains(&"S-1-5-21-1-1001".to_string()) && alice.contains(&EVERYONE_SID.to_string()));
+        assert!(alice.contains(&AUTHENTICATED_USERS_SID.to_string()));
+        assert_eq!(read_principals(&db, "otp"), Some(vec![]), "non-directory users get no SIDs (fail-closed)");
+        assert_eq!(read_principals(&db, "ghost"), Some(vec![]), "unknown user must not bypass ACLs");
     }
 }

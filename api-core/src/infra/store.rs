@@ -28,6 +28,10 @@ pub struct Db {
     /// so they are persisted here keyed by user id.
     #[serde(default)]
     pub credentials: std::collections::HashMap<String, String>,
+    /// AD security identifiers per user id (user SID + transitive group SIDs), refreshed at every
+    /// directory login; matched against the digital library's NTFS ACLs.
+    #[serde(default)]
+    pub principals: std::collections::HashMap<String, Vec<String>>,
 }
 
 pub struct Store {

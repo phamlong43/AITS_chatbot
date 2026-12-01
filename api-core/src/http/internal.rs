@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 
 use crate::{
     error::{ApiError, ApiResult},
-    http::access::readable_tenants,
+    http::access::{read_principals, readable_tenants},
     state::AppState,
 };
 
@@ -29,7 +29,14 @@ async fn require_key(State(st): State<Arc<AppState>>, req: Request, next: Next) 
 async fn user_tenants(State(st): State<Arc<AppState>>, Path(user_id): Path<String>) -> ApiResult<Json<Value>> {
     st.store.read(|db| {
         let user = db.users.iter().find(|u| u.id == user_id && u.active).ok_or(ApiError::NotFound)?;
-        Ok(Json(json!({"user_id": user.id, "tenants": readable_tenants(db, &user.id, &st.settings.public_tenant)})))
+        // principals: AD SIDs for source-ACL filtering; acl_bypass only for app admins (fail-closed default)
+        let principals = read_principals(db, &user.id);
+        Ok(Json(json!({
+            "user_id": user.id,
+            "tenants": readable_tenants(db, &user.id, &st.settings.public_tenant),
+            "principals": principals.clone().unwrap_or_default(),
+            "acl_bypass": principals.is_none(),
+        })))
     })
 }
 

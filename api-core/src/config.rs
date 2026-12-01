@@ -20,7 +20,12 @@ pub struct Settings {
     pub otp_ttl_secs: i64,
     /// LDAP/AD — empty = disabled (login with provider=ldap returns 503).
     pub ldap_url: Option<String>,
+    /// NetBIOS domain for the bind name `DOMAIN\user` (AITS).
     pub ldap_domain: String,
+    pub ldap_base_dn: String,
+    pub ldap_starttls: bool,
+    pub ldap_tls_no_verify: bool,
+    pub ldap_timeout_secs: u64,
     pub cors_origins: Vec<String>,
     pub max_upload_mb: usize,
 }
@@ -52,7 +57,11 @@ impl Settings {
             otp_dev_echo: matches!(env_str("OTP_DEV_ECHO", "true").to_lowercase().as_str(), "1" | "true" | "yes"),
             otp_ttl_secs: env_num("OTP_TTL_SECS", 300)?,
             ldap_url: std::env::var("LDAP_URL").ok().filter(|v| !v.trim().is_empty()),
-            ldap_domain: env_str("LDAP_DOMAIN", "aits.vn"),
+            ldap_domain: env_str("LDAP_DOMAIN", "AITS"),
+            ldap_base_dn: env_str("LDAP_BASE_DN", "DC=aits,DC=com,DC=vn"),
+            ldap_starttls: matches!(env_str("LDAP_STARTTLS", "true").to_lowercase().as_str(), "1" | "true" | "yes"),
+            ldap_tls_no_verify: matches!(env_str("LDAP_TLS_NO_VERIFY", "false").to_lowercase().as_str(), "1" | "true" | "yes"),
+            ldap_timeout_secs: env_num("LDAP_TIMEOUT_SECS", 5)?,
             cors_origins: env_str("CORS_ORIGINS", "http://localhost:3000").split(',').map(|s| s.trim().to_string()).collect(),
             max_upload_mb: env_num("MAX_UPLOAD_MB", 50)?,
         };
@@ -60,6 +69,20 @@ impl Settings {
             anyhow::bail!("JWT_SECRET must be at least 32 characters");
         }
         Ok(s)
+    }
+
+    /// `LDAP_URL` may list several servers, comma-separated (tried in order).
+    pub fn ldap_settings(&self) -> Option<crate::auth::ldap::LdapSettings> {
+        let urls: Vec<String> =
+            self.ldap_url.as_deref()?.split(',').map(|u| u.trim().to_string()).filter(|u| !u.is_empty()).collect();
+        Some(crate::auth::ldap::LdapSettings {
+            urls,
+            netbios_domain: self.ldap_domain.clone(),
+            base_dn: self.ldap_base_dn.clone(),
+            starttls: self.ldap_starttls,
+            tls_no_verify: self.ldap_tls_no_verify,
+            timeout: std::time::Duration::from_secs(self.ldap_timeout_secs.max(1)),
+        })
     }
 
     pub fn redacted_summary(&self) -> String {

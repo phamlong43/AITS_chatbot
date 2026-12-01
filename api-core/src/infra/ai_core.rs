@@ -55,13 +55,25 @@ impl AiCoreClient {
         self.send(self.http.delete(format!("{}/v1/documents/{media_id}", self.base))).await
     }
 
-    pub async fn list_documents(&self, tenants: &[String]) -> ApiResult<Value> {
-        self.send(self.http.get(format!("{}/v1/documents", self.base)).query(&[("tenants", tenants.join(","))])).await
+    /// `principals = None` ⇒ source ACLs not enforced (admins); `Some(sids)` ⇒ filter by them.
+    fn scope_query(tenants: &[String], principals: Option<&[String]>) -> Vec<(&'static str, String)> {
+        let mut q = vec![("tenants", tenants.join(","))];
+        match principals {
+            None => q.push(("acl", "off".to_string())),
+            Some(p) => q.push(("principals", p.join(","))),
+        }
+        q
     }
 
-    pub async fn content(&self, media_id: &str, tenants: &[String]) -> ApiResult<Value> {
+    pub async fn list_documents(&self, tenants: &[String], principals: Option<&[String]>) -> ApiResult<Value> {
+        self.send(self.http.get(format!("{}/v1/documents", self.base)).query(&Self::scope_query(tenants, principals))).await
+    }
+
+    pub async fn content(&self, media_id: &str, tenants: &[String], principals: Option<&[String]>) -> ApiResult<Value> {
         self.send(
-            self.http.get(format!("{}/v1/documents/{media_id}/content", self.base)).query(&[("tenants", tenants.join(","))]),
+            self.http
+                .get(format!("{}/v1/documents/{media_id}/content", self.base))
+                .query(&Self::scope_query(tenants, principals)),
         )
         .await
     }

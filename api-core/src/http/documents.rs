@@ -17,7 +17,7 @@ use crate::{
     auth::AuthUser,
     domain::{Document, DocumentStatus, MemberRole},
     error::{ApiError, ApiResult},
-    http::access::{readable_tenants, require_member, require_owner},
+    http::access::{read_principals, readable_tenants, require_member, require_owner},
     state::AppState,
 };
 
@@ -52,8 +52,10 @@ pub async fn list(State(st): S, user: AuthUser, Path(dept): Path<String>) -> Api
             })
         })
         .collect();
-    // documents ingested out-of-band (CLI / digital-library sync) into this tenant
-    if let Ok(Value::Array(indexed)) = st.ai_core.list_documents(&[dept.clone()]).await {
+    // documents ingested out-of-band (CLI / digital-library sync) into this tenant, filtered by the
+    // viewer's source-ACL principals (digital library NTFS permissions)
+    let principals = st.store.read(|db| read_principals(db, &user.0.id));
+    if let Ok(Value::Array(indexed)) = st.ai_core.list_documents(&[dept.clone()], principals.as_deref()).await {
         for d in indexed {
             let mid = d["media_id"].as_str().unwrap_or_default();
             if !docs.iter().any(|x| x.id == mid) {
@@ -181,6 +183,7 @@ pub async fn remove(State(st): S, user: AuthUser, Path(id): Path<String>) -> Api
 /// Full text of an indexed document for the citation panel. ai-core enforces
 /// the tenant filter with the caller's readable tenants ⇒ no access ⇒ 404.
 pub async fn content(State(st): S, user: AuthUser, Path(id): Path<String>) -> ApiResult<Json<Value>> {
-    let tenants = st.store.read(|db| readable_tenants(db, &user.0.id, &st.settings.public_tenant));
-    Ok(Json(st.ai_core.content(&id, &tenants).await?))
+    let (tenants, principals) =
+        st.store.read(|db| (readable_tenants(db, &user.0.id, &st.settings.public_tenant), read_principals(db, &user.0.id)));
+    Ok(Json(st.ai_core.content(&id, &tenants, principals.as_deref()).await?))
 }
