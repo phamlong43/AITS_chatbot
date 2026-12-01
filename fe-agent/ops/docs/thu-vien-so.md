@@ -111,4 +111,17 @@ Remove-Item Env:DGX_PASS
 - **Cần IT:** mở VPN cho máy chạy api-core tới 10.10.20.21 và 10.10.20.22 cổng 389 (hoặc 3269). Khi mở xong:
   điền `LDAP_URL` trong `api-core/.env`, khởi động lại api-core, đăng nhập bằng tài khoản AITS ⇒ kiểm tra
   `/internal/v1/users/{id}/tenants` có `principals`.
-| PDF dạng scan (OCR) | ⬜ | DGX có container `ocr-ui`, sẽ đánh giá |
+| Vector BGE-M3 (tìm kết hợp) | 🟡 | `llm-bge-m3-min` trên DGX (cổng 8010, `--gpu-memory-utilization 0.02`, 8192 token, 1024 chiều, dùng thực ~1,7 GiB); `aic embed` chạy sau khi sync xong |
+| PDF dạng scan (OCR) | ⬜ | OCR bằng Qwen3.5-9B VLM (`llm-qwen35-9b-kv3g`, cổng 8110, KV 3 GiB) — đang thiết kế |
+
+## 7. Model trên DGX (2026-12-01)
+
+| Container | Cổng | Cấu hình | GPU (thực) |
+|-----------|------|---------|-----------|
+| `llm-qwen3-instruct-awq` (LLM 30B chatbot) | 8020 | KV fp8 **6,25 GiB** (136.528 token, đủ 1 ngữ cảnh 131.072), `restart=no` | ~23 GiB |
+| `llm-qwen35-9b-kv3g` (VLM OCR 9B) | 8110, 8000 | KV **3 GiB**, `gpu-memory-utilization 0.15`, 4 ảnh/request | ~12 GiB |
+| `llm-bge-m3-min` (embedding) | 8010 | `gpu-memory-utilization 0.02`, `--enforce-eager`, 8192 token, 64 seq | ~1,7 GiB |
+
+Container cũ giữ lại (đang dừng) để quay về: `llm-qwen3-instruct-awq-kv8g` (KV 8 GiB), `llm-qwen35-9b` (KV 6 GiB),
+`llm-bge-m3` (`0.10`). Thử KV 6 GiB cho LLM 30B thất bại (thiếu 16 token cho `max-model-len 131072`).
+GPU còn dùng chung với job huấn luyện YOLOE (~37,7 GiB) của người khác.

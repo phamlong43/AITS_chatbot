@@ -1,0 +1,47 @@
+# Data services for the AITS AI Platform, run on the DGX (offline: images loaded with `docker load`,
+# see ops/db/README.md). Secrets come from ~/.aits/db.env (mode 600) — never commit them.
+#   cd ~/aits/db && docker compose --env-file ~/.aits/db.env up -d
+name: aits-db
+
+services:
+  postgres:
+    image: postgres:16-bookworm
+    container_name: aits-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: aits
+      POSTGRES_USER: aits
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in db.env}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "max_connections=100"]
+    ports: ["5432:5432"]
+    volumes: ["./pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aits -d aits"]
+      interval: 10s
+      retries: 6
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    container_name: aits-qdrant
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set in db.env}
+      QDRANT__TELEMETRY_DISABLED: "true"
+    ports: ["6333:6333", "6334:6334"]
+    volumes: ["./qdrant:/qdrant/storage"]
+
+  minio:
+    # Built from the official MinIO source release (ops/db/minio/Dockerfile) — community images are no longer published.
+    image: aits/minio:RELEASE.2025-10-15T17-29-55Z
+    container_name: aits-minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set in db.env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set in db.env}
+      MINIO_BROWSER: "on"
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["./minio:/data"]
+    healthcheck:
+      test: ["CMD", "/usr/bin/minio", "--version"]
+      interval: 30s

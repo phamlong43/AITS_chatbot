@@ -18,12 +18,12 @@ Nguồn: `C:\aits\timelineChatbot_RAG.xlsx` (v3). Ký hiệu: ✅ đã có và c
 | B2.5 | Sửa/xoá tài liệu → xoá point cũ | ✅ | `KnowledgeStore::upsert/delete` |
 | B2.6 | Nạp hàng loạt, idempotent | ✅ | `aic ingest` (media_id tất định + sha256) |
 | B3.x | Đồng bộ thư viện số, ACL, OCR | 🟡 | Tài liệu 6 share đã chép lên DGX (`ops/thuvienso/mirror.py`), quét ACL (`acl_scan.py`), lệnh `aic sync` (cây thư mục → đường dẫn, tăng dần). Còn: nguồn SSH cho PC, ACL vào chỉ mục, OCR. Chi tiết: `docs/thu-vien-so.md` |
-| B4.1 | Bộ câu hỏi chuẩn | 🟡 | `ai-core/eval/golden.jsonl` (15 câu, 4 nhóm) — cần nghiệp vụ mở rộng lên 30–50 |
+| B4.1 | Bộ câu hỏi chuẩn | ⬜ | Bộ 15 câu trên tài liệu mẫu tự sinh đã xoá (2026-12-01); cần nghiệp vụ soạn 30–50 câu trên thư viện số — định dạng `ai-core/eval/README.md` |
 | B4.2 | Script chấm recall@k / faithfulness / citation / refusal | ✅ | `aic eval [--judge]` → `eval/results/*.json` |
 | B5.1 | Tìm top-k BẮT BUỘC lọc tenant | ✅ | `Retriever::retrieve`, `AicError::TenantRequired` |
 | B5.2 | Prompt bám tài liệu, trích [Dn], không biết thì nói | ✅ | `aic-rag/src/prompts.rs`, `sources.rs` |
 | B5.3 | Pipeline CLI | ✅ | `aic ask` |
-| B5.4 | Baseline v0 | ✅ | recall@6 100% · citation 100% · refusal 100% · faithfulness 0.94 (KB mẫu) |
+| B5.4 | Baseline v0 | ⬜ | Baseline cũ đo trên tài liệu mẫu tự sinh đã xoá; đo lại khi có bộ câu hỏi thật (B4.1) |
 
 ## GĐ2 — Agent hội thoại
 
@@ -37,7 +37,7 @@ Nguồn: `C:\aits\timelineChatbot_RAG.xlsx` (v3). Ký hiệu: ✅ đã có và c
 | B7.2 | gRPC server + validate | ✅ | `aic-server/src/grpc.rs` |
 | B7.3 | Stream TextDelta/Reasoning/Source/Finish, tách `<think>` | ✅ | `grpc.rs::map_event`, `aic-llm/src/think.rs` |
 | B7.4 | Trần 100 RPC, khoá 1 lượt/hội thoại, idempotency, cancel | ✅ | `AppState::{rpc_sem, begin_turn, idem_*}` (in-memory thay Redis) |
-| B8.1 | Hybrid BM25 + dense, RRF | ✅ | `retriever.rs` (dense khi có BGE-M3) |
+| B8.1 | Hybrid BM25 + dense, RRF | ✅ | `retriever.rs`; BGE-M3 trên DGX (`llm-bge-m3-min`, cổng 8010, GPU 0,02 ≈ 1,7 GiB); vector int8; `aic embed` nhúng phần còn thiếu |
 | B8.2–B8.3 | Rerank, grade/refine | ⬜ | Sau khi có endpoint rerank; cờ config sẽ thêm |
 | B9.1–B9.2 | Chọn luồng + vòng lặp ReAct | ✅ | `Agent::gather`, `tools::parse_decision` |
 | B9.3 | Context engineering (system prompt, mô tả tool đúng/sai) | ✅ | `aic-agent/src/prompts.rs` |
