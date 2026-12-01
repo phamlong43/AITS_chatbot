@@ -1,0 +1,37 @@
+# Dev infrastructure for the "real" storage backends (timeline B1.2). Status: scaffold —
+# services do not use these yet (they run on file storage); not tested on the dev machine (no Docker).
+#   docker compose -f infra/dev/docker-compose.yml up -d
+name: aits-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: aits
+      POSTGRES_PASSWORD: aits-dev-password
+      POSTGRES_DB: aits
+    ports: ["5432:5432"]
+    volumes: [pg-data:/var/lib/postgresql/data]
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    ports: ["6333:6333", "6334:6334"]
+    volumes: [qdrant-data:/qdrant/storage]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  minio:
+    image: minio/minio:RELEASE.2024-11-07T00-52-20Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: aits
+      MINIO_ROOT_PASSWORD: aits-dev-password
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [minio-data:/data]
+
+volumes:
+  pg-data:
+  qdrant-data:
+  minio-data:

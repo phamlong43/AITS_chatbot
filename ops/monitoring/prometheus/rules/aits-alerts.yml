@@ -1,0 +1,26 @@
+# Metric names are the contract the services will expose (not implemented yet).
+groups:
+  - name: aits-platform
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.job }} is down" }
+
+      - alert: LlmErrorRateHigh
+        expr: sum(rate(aic_llm_requests_total{outcome="error"}[5m])) / sum(rate(aic_llm_requests_total[5m])) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "LLM error rate > 5%" }
+
+      - alert: ChatLatencyHigh
+        expr: histogram_quantile(0.95, sum(rate(aic_turn_duration_seconds_bucket[5m])) by (le)) > 30
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "p95 chat turn > 30s" }
+
+      - alert: IngestFailures
+        expr: increase(aic_ingest_jobs_total{state="FAILED"}[1h]) > 3
+        labels: { severity: warning }
+        annotations: { summary: "More than 3 failed ingest jobs in the last hour" }
