@@ -45,7 +45,9 @@ tonic = "0.12"
 prost = "0.13"
 tonic-build = "0.12"
 protoc-bin-vendored = "3"
-reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "native-tls"] }
+# plain HTTP only: LLM, embedding and api-core are internal http endpoints. Add a TLS feature
+# ("rustls-tls" / "native-tls") when an https endpoint is needed (e.g. web tools, B9.10).
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream"] }
 
 # serde / utils
 serde = { version = "1", features = ["derive"] }

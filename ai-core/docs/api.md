@@ -27,10 +27,18 @@ Mọi route trừ `/health` yêu cầu header `x-internal-key: $INTERNAL_API_KEY
 | `POST /v1/ingest` | `{media_id?, tenant_id, file_name, path?, content_base64}` | `202 IngestStatus` (PENDING) |
 | `GET /v1/ingest/{media_id}` | — | `IngestStatus{state: PENDING|PROCESSING|DONE|FAILED, error, chunk_count}` |
 | `POST /v1/ingest/status` | `{media_ids:[…]}` | map `media_id → IngestStatus` |
-| `GET /v1/documents?tenants=a,b` | tenant bắt buộc | `DocumentMeta[]` |
+| `GET /v1/documents?tenants=a,b[&principals=S-…,S-…\|&acl=off]` | tenant bắt buộc | `DocumentMeta[]` (gồm `acl` nếu có) |
 | `DELETE /v1/documents/{media_id}` | — | `{deleted}` |
-| `GET /v1/documents/{media_id}/content?tenants=a,b[&section=]` | tenant bắt buộc; sai tenant ⇒ 404 | `{document, chunk_count, text}` |
-| `POST /v1/ask` | `{question, tenants, k?}` | trả lời không stream (debug) |
+| `GET /v1/documents/{media_id}/content?tenants=a,b[&principals=…\|&acl=off][&section=]` | tenant bắt buộc; không đọc được ⇒ 404 | `{document, chunk_count, text}` |
+| `POST /v1/ask` | `{question, tenants, principals?, k?}` | trả lời không stream (debug) |
+| `POST /v1/knowledge/{retrieve,find,grep,read}` | `{…, tenants, principals?}` | truy vấn chỉ mục cho một ai-core khác (`KNOWLEDGE_URL`) |
+
+**Phạm vi đọc (`ReadScope`)** — mọi đường lấy tài liệu đều lọc theo **tenant** và **ACL nguồn** (SID allow/deny của
+thư viện số, lưu ở `DocumentMeta.acl`): tài liệu đọc được khi không có ACL, hoặc một SID của người đọc nằm trong
+`allow` và không SID nào nằm trong `deny`. Với `GET /v1/documents*`: không truyền `principals` ⇒ coi như rỗng
+(chỉ tài liệu không có ACL — fail-closed); `acl=off` chỉ dùng cho admin (api-core quyết định). Với body JSON:
+`principals` vắng/`null` ⇒ không áp ACL (chỉ ai-core tin cậy gọi bằng `x-internal-key`). Kênh gRPC lấy
+`principals`/`acl_bypass` từ api-core (`/internal/v1/users/{id}/tenants`).
 | `POST /v1/admin/reload` | — | nạp lại index từ đĩa (sau khi CLI ingest) |
 
 Ví dụ:

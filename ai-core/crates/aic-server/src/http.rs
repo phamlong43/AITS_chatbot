@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use aic_core::AicError;
+use aic_core::{domain::ReadScope, AicError};
 use axum::{
     extract::{DefaultBodyLimit, Path, Query, Request, State},
     http::StatusCode,
@@ -77,7 +77,64 @@ async fn health(State(st): S) -> impl IntoResponse {
         "embeddings": st.settings.embedding.base_url.is_some(),
         "documents": stats.documents,
         "chunks": stats.chunks,
+        "knowledge": st.retriever.remote_url().map(|u| format!("remote {u}")).unwrap_or_else(|| "local".into()),
     }))
+}
+
+// ---- knowledge service: queries from a remote ai-core (agent host) against this host's index ----
+
+#[derive(Deserialize)]
+struct RetrieveBody {
+    query: String,
+    #[serde(flatten)]
+    scope: ReadScope,
+    k: Option<usize>,
+}
+
+async fn knowledge_retrieve(State(st): S, Json(b): Json<RetrieveBody>) -> ApiResult<impl IntoResponse> {
+    let k = b.k.unwrap_or(st.retriever.default_k()).clamp(1, 50);
+    Ok(Json(st.retriever.retrieve(&b.query, &b.scope, k).await?))
+}
+
+#[derive(Deserialize)]
+struct FindBody {
+    name: String,
+    #[serde(flatten)]
+    scope: ReadScope,
+    limit: Option<usize>,
+}
+
+async fn knowledge_find(State(st): S, Json(b): Json<FindBody>) -> ApiResult<impl IntoResponse> {
+    Ok(Json(st.retriever.find_documents(&b.name, &b.scope, b.limit.unwrap_or(15).clamp(1, 100)).await?))
+}
+
+#[derive(Deserialize)]
+struct GrepBody {
+    pattern: String,
+    #[serde(flatten)]
+    scope: ReadScope,
+    #[serde(default)]
+    regex: bool,
+    limit: Option<usize>,
+}
+
+async fn knowledge_grep(State(st): S, Json(b): Json<GrepBody>) -> ApiResult<impl IntoResponse> {
+    Ok(Json(st.retriever.grep(&b.pattern, &b.scope, b.regex, b.limit.unwrap_or(12).clamp(1, 100)).await?))
+}
+
+#[derive(Deserialize)]
+struct ReadBody {
+    media_id: String,
+    #[serde(flatten)]
+    scope: ReadScope,
+    section: Option<String>,
+    max_chars: Option<usize>,
+}
+
+async fn knowledge_read(State(st): S, Json(b): Json<ReadBody>) -> ApiResult<impl IntoResponse> {
+    let max = b.max_chars.unwrap_or(6000).clamp(500, 200_000);
+    let (meta, chunks, text) = st.retriever.read_document(&b.media_id, &b.scope, b.section.as_deref(), max).await?;
+    Ok(Json(aic_rag::ReadResult { meta, chunks, text }))
 }
 
 async fn stats(State(st): S) -> impl IntoResponse {
@@ -132,11 +189,20 @@ async fn ingest_status_batch(State(st): S, Json(b): Json<BatchStatus>) -> impl I
 #[derive(Deserialize)]
 struct TenantQuery {
     tenants: Option<String>,
+    /// Reader SIDs, comma-separated. Absent ⇒ none ⇒ only ACL-less documents (fail-closed).
+    principals: Option<String>,
+    /// `off` = do not enforce source ACLs (break-glass admin, decided by api-core).
+    acl: Option<String>,
     section: Option<String>,
 }
 
+fn query_scope(q: &TenantQuery) -> ReadScope {
+    let principals = if q.acl.as_deref() == Some("off") { None } else { Some(parse_tenants(&q.principals)) };
+    ReadScope { tenants: parse_tenants(&q.tenants), principals }
+}
+
 async fn list_documents(State(st): S, Query(q): Query<TenantQuery>) -> ApiResult<impl IntoResponse> {
-    Ok(Json(st.store.list_documents(&parse_tenants(&q.tenants))?))
+    Ok(Json(st.store.list_documents(&query_scope(&q))?))
 }
 
 async fn delete_document(State(st): S, Path(media_id): Path<String>) -> ApiResult<impl IntoResponse> {
@@ -152,20 +218,21 @@ async fn document_content(
     Path(media_id): Path<String>,
     Query(q): Query<TenantQuery>,
 ) -> ApiResult<impl IntoResponse> {
-    let (meta, chunks, text) = st.store.read_document(&media_id, &parse_tenants(&q.tenants), q.section.as_deref(), 200_000)?;
+    let (meta, chunks, text) = st.store.read_document(&media_id, &query_scope(&q), q.section.as_deref(), 200_000)?;
     Ok(Json(json!({"document": meta, "chunk_count": chunks.len(), "text": text})))
 }
 
 #[derive(Deserialize)]
 struct AskBody {
     question: String,
-    tenants: Vec<String>,
+    #[serde(flatten)]
+    scope: ReadScope,
     k: Option<usize>,
 }
 
 /// Debug endpoint: fixed RAG pipeline, non-streaming.
 async fn ask(State(st): S, Json(b): Json<AskBody>) -> ApiResult<impl IntoResponse> {
-    let a = st.pipeline.answer(&b.question, &b.tenants, b.k).await?;
+    let a = st.pipeline.answer(&b.question, &b.scope, b.k).await?;
     Ok(Json(json!({"answer": a.answer, "cited": a.cited, "retrieved": a.retrieved, "usage": a.usage})))
 }
 
@@ -186,6 +253,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/documents/{media_id}/content", get(document_content))
         .route("/v1/ask", post(ask))
         .route("/v1/admin/reload", post(reload))
+        .route("/v1/knowledge/retrieve", post(knowledge_retrieve))
+        .route("/v1/knowledge/find", post(knowledge_find))
+        .route("/v1/knowledge/grep", post(knowledge_grep))
+        .route("/v1/knowledge/read", post(knowledge_read))
         .layer(middleware::from_fn_with_state(state.clone(), require_internal_key));
     Router::new()
         .route("/health", get(health))

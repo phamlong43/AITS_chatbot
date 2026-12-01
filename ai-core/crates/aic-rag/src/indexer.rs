@@ -26,11 +26,17 @@ pub struct Indexer {
     store: Arc<KnowledgeStore>,
     embedder: EmbeddingClient,
     chunker: ChunkerConfig,
+    max_chunks_per_doc: usize,
 }
 
 impl Indexer {
     pub fn new(store: Arc<KnowledgeStore>, embedder: EmbeddingClient, rag: &RagSettings) -> Self {
-        Self { store, embedder, chunker: ChunkerConfig { chunk_size: rag.chunk_size, overlap: rag.chunk_overlap } }
+        Self {
+            store,
+            embedder,
+            chunker: ChunkerConfig { chunk_size: rag.chunk_size, overlap: rag.chunk_overlap },
+            max_chunks_per_doc: rag.max_chunks_per_doc.max(1),
+        }
     }
 
     pub async fn index_bytes(
@@ -56,9 +62,13 @@ impl Indexer {
             .await
             .map_err(|e| AicError::Parse(format!("extract task: {e}")))??;
 
-        let chunks = chunk_document(media_id, tenant_id, file_name, &extracted.text, extracted.paged, &self.chunker);
+        let mut chunks = chunk_document(media_id, tenant_id, file_name, &extracted.text, extracted.paged, &self.chunker);
         if chunks.is_empty() {
             return Err(AicError::Parse(format!("{file_name}: produced no chunks")));
+        }
+        if chunks.len() > self.max_chunks_per_doc {
+            warn!(file_name, chunks = chunks.len(), kept = self.max_chunks_per_doc, "document truncated (RAG_MAX_CHUNKS_PER_DOC)");
+            chunks.truncate(self.max_chunks_per_doc);
         }
 
         let vectors = if self.embedder.is_enabled() {
@@ -90,6 +100,8 @@ impl Indexer {
             chunk_count: n,
             chunker_version: CHUNKER_VERSION.to_string(),
             indexed_at: Utc::now(),
+            // keep source permissions across re-indexing; `aic sync` refreshes them separately
+            acl: self.store.get_document(media_id).and_then(|d| d.acl),
         };
         let store = self.store.clone();
         tokio::task::spawn_blocking(move || store.upsert(meta, chunks, vectors))

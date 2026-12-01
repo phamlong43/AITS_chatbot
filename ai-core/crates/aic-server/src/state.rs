@@ -7,7 +7,7 @@ use std::{
 use aic_agent::{Agent, ConversationStore};
 use aic_core::Settings;
 use aic_llm::{EmbeddingClient, LlmClient};
-use aic_rag::{Indexer, KnowledgeStore, RagPipeline, Retriever};
+use aic_rag::{Indexer, KnowledgeStore, RagPipeline, RemoteKnowledge, Retriever};
 use parking_lot::Mutex;
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
@@ -19,6 +19,8 @@ const IDEMPOTENCY_TTL: Duration = Duration::from_secs(600);
 pub struct AppState {
     pub settings: Settings,
     pub store: Arc<KnowledgeStore>,
+    /// Local store, or the remote knowledge service when `KNOWLEDGE_URL` is set.
+    pub retriever: Retriever,
     pub indexer: Indexer,
     pub agent: Agent,
     pub pipeline: RagPipeline,
@@ -38,17 +40,25 @@ impl AppState {
         let store = Arc::new(KnowledgeStore::open(&settings.data_dir)?);
         let llm = LlmClient::new(settings.llm.clone())?;
         let embedder = EmbeddingClient::new(settings.embedding.clone())?;
-        let retriever = Retriever::new(store.clone(), embedder.clone(), settings.rag.clone());
+        let retriever = match &settings.rag.knowledge_url {
+            Some(url) => {
+                tracing::info!(%url, "retrieval: remote knowledge service");
+                let client = RemoteKnowledge::new(url, &settings.rag.knowledge_api_key, Duration::from_secs(settings.rag.knowledge_timeout_secs))?;
+                Retriever::remote(client, settings.rag.clone())
+            }
+            None => Retriever::new(store.clone(), embedder.clone(), settings.rag.clone()),
+        };
         let indexer = Indexer::new(store.clone(), embedder, &settings.rag);
         let conversations = ConversationStore::open(&settings.data_dir)?;
         let agent = Agent::new(llm.clone(), retriever.clone(), conversations, settings.agent.clone());
-        let pipeline = RagPipeline::new(retriever, llm);
+        let pipeline = RagPipeline::new(retriever.clone(), llm);
         let access = AccessResolver::new(settings.access.clone())?;
         let ingest = IngestQueue::open(&settings.data_dir)?;
         Ok(Self {
             rpc_sem: Arc::new(Semaphore::new(settings.max_concurrent_rpc)),
             settings,
             store,
+            retriever,
             indexer,
             agent,
             pipeline,

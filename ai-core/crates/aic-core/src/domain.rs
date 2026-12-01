@@ -20,6 +20,111 @@ pub struct DocumentMeta {
     pub chunk_count: usize,
     pub chunker_version: String,
     pub indexed_at: DateTime<Utc>,
+    /// Source-system read permissions (digital library NTFS ACL), `None` = governed by tenant only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acl: Option<DocAcl>,
+}
+
+/// Read permissions copied from the source file: Windows SIDs of users/groups allowed / denied read.
+/// A reader may see the document iff one of their SIDs is in `allow` and none is in `deny`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DocAcl {
+    pub allow: Vec<String>,
+    #[serde(default)]
+    pub deny: Vec<String>,
+}
+
+/// What a reader may see — resolved per request, fail-closed:
+/// * `tenants`    — departments/knowledge bases (never empty for a real search),
+/// * `principals` — the reader's Windows SIDs (user + groups) for source ACLs;
+///   `None` = source ACLs not enforced (trusted contexts only: CLI, break-glass admin, dev mode).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReadScope {
+    pub tenants: Vec<String>,
+    #[serde(default)]
+    pub principals: Option<Vec<String>>,
+}
+
+impl ReadScope {
+    /// Tenant-only scope (source ACLs not enforced).
+    pub fn tenants(tenants: Vec<String>) -> Self {
+        Self { tenants, principals: None }
+    }
+
+    pub fn has_tenants(&self) -> bool {
+        self.tenants.iter().any(|t| !t.trim().is_empty())
+    }
+
+    /// Pre-computed sets for hot loops (one per search).
+    pub fn filter(&self) -> ScopeFilter {
+        ScopeFilter {
+            tenants: self.tenants.iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect(),
+            principals: self.principals.as_ref().map(|p| p.iter().cloned().collect()),
+        }
+    }
+}
+
+pub struct ScopeFilter {
+    tenants: std::collections::HashSet<String>,
+    principals: Option<std::collections::HashSet<String>>,
+}
+
+impl ScopeFilter {
+    pub fn is_empty(&self) -> bool {
+        self.tenants.is_empty()
+    }
+
+    pub fn tenant_ok(&self, tenant: &str) -> bool {
+        self.tenants.contains(tenant)
+    }
+
+    /// Readable iff the document has no source ACL, ACLs are not enforced for this reader, or one of the
+    /// reader's SIDs is allowed and none is denied.
+    pub fn acl_ok(&self, acl: Option<&DocAcl>) -> bool {
+        match (acl, &self.principals) {
+            (None, _) | (Some(_), None) => true,
+            (Some(a), Some(p)) => a.allow.iter().any(|s| p.contains(s)) && !a.deny.iter().any(|s| p.contains(s)),
+        }
+    }
+
+    pub fn can_read(&self, doc: &DocumentMeta) -> bool {
+        self.tenant_ok(&doc.tenant_id) && self.acl_ok(doc.acl.as_ref())
+    }
+}
+
+#[cfg(test)]
+mod scope_tests {
+    use super::*;
+
+    fn doc(tenant: &str, acl: Option<DocAcl>) -> DocumentMeta {
+        DocumentMeta {
+            media_id: "m".into(),
+            tenant_id: tenant.into(),
+            file_name: "f".into(),
+            path: None,
+            sha256: String::new(),
+            size_bytes: 0,
+            chunk_count: 0,
+            chunker_version: CHUNKER_VERSION.into(),
+            indexed_at: chrono::Utc::now(),
+            acl,
+        }
+    }
+
+    #[test]
+    fn acl_allow_deny_and_tenant() {
+        let acl = Some(DocAcl { allow: vec!["S-G-staff".into()], deny: vec!["S-U-bob".into()] });
+        let alice = ReadScope { tenants: vec!["lib".into()], principals: Some(vec!["S-U-alice".into(), "S-G-staff".into()]) }.filter();
+        let bob = ReadScope { tenants: vec!["lib".into()], principals: Some(vec!["S-U-bob".into(), "S-G-staff".into()]) }.filter();
+        let guest = ReadScope { tenants: vec!["lib".into()], principals: Some(vec![]) }.filter();
+        let trusted = ReadScope::tenants(vec!["lib".into()]).filter();
+        assert!(alice.can_read(&doc("lib", acl.clone())));
+        assert!(!bob.can_read(&doc("lib", acl.clone())), "deny wins");
+        assert!(!guest.can_read(&doc("lib", acl.clone())), "no SIDs ⇒ only ACL-less docs");
+        assert!(guest.can_read(&doc("lib", None)));
+        assert!(trusted.can_read(&doc("lib", acl.clone())), "ACL not enforced");
+        assert!(!alice.can_read(&doc("other", None)), "tenant filter always applies");
+    }
 }
 
 /// A retrievable unit of text.

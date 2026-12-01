@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use aic_core::{
     config::{AgentMode, AgentSettings},
-    domain::{ChatMessage, Role, Usage},
+    domain::{ChatMessage, ReadScope, Role, Usage},
     text::truncate_chars,
     AicError, AicResult,
 };
@@ -27,8 +27,8 @@ pub struct TurnInput {
     /// Verified user id (from api-core JWT via realtime).
     pub user_id: String,
     pub text: String,
-    /// Tenants this user may read — already resolved, fail-closed.
-    pub tenants: Vec<String>,
+    /// What this user may read (tenants + source-ACL principals) — already resolved, fail-closed.
+    pub scope: ReadScope,
     pub mode: Option<AgentMode>,
 }
 
@@ -80,7 +80,7 @@ impl Agent {
         if input.text.trim().is_empty() {
             return Err(AicError::InvalidArgument("message text is empty".into()));
         }
-        if input.tenants.is_empty() {
+        if !input.scope.has_tenants() {
             return Err(AicError::TenantRequired);
         }
         let mut usage = Usage::default();
@@ -108,7 +108,7 @@ impl Agent {
         // 2. gather evidence
         let mut registry = SourceRegistry::new();
         let mode = input.mode.unwrap_or(self.cfg.mode);
-        let tool_calls = self.gather(&standalone, &input.tenants, mode, &mut registry, &mut usage, tx, cancel).await?;
+        let tool_calls = self.gather(&standalone, &input.scope, mode, &mut registry, &mut usage, tx, cancel).await?;
         check_cancel(cancel)?;
 
         // 3. grounded streaming answer
@@ -179,7 +179,7 @@ impl Agent {
     async fn gather(
         &self,
         question: &str,
-        tenants: &[String],
+        scope: &ReadScope,
         mode: AgentMode,
         registry: &mut SourceRegistry,
         usage: &mut Usage,
@@ -192,7 +192,7 @@ impl Agent {
 
         // prefetch — saves one LLM round-trip for the common case
         let first = ToolCall::SearchKnowledge { query: question.to_string(), k: None };
-        observations.push(self.call_tool(&first, tenants, registry, tx, &mut calls).await);
+        observations.push(self.call_tool(&first, scope, registry, tx, &mut calls).await);
         seen.insert(first.signature());
 
         if mode == AgentMode::Rag {
@@ -244,7 +244,7 @@ impl Agent {
                 }
                 continue;
             }
-            observations.push(self.call_tool(&decision.call, tenants, registry, tx, &mut calls).await);
+            observations.push(self.call_tool(&decision.call, scope, registry, tx, &mut calls).await);
         }
         Ok(calls)
     }
@@ -252,7 +252,7 @@ impl Agent {
     async fn call_tool(
         &self,
         call: &ToolCall,
-        tenants: &[String],
+        scope: &ReadScope,
         registry: &mut SourceRegistry,
         tx: &Tx,
         calls: &mut usize,
@@ -263,7 +263,7 @@ impl Agent {
         emit(tx, AgentEvent::status(phase, label)).await;
         let input = serde_json::to_value(call).ok().and_then(|v| v.get("input").cloned()).unwrap_or_default();
         emit(tx, AgentEvent::ToolCall { id: id.clone(), name: call.name().into(), input }).await;
-        let ctx = ToolContext { retriever: &self.retriever, tenants, registry };
+        let ctx = ToolContext { retriever: &self.retriever, scope, registry };
         let res = tokio::time::timeout(std::time::Duration::from_secs(30), tools::execute(call, ctx)).await;
         match res {
             Ok(Ok(out)) => {

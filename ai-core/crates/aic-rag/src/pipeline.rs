@@ -1,7 +1,7 @@
 //! Minimal retrieve → answer pipeline (timeline B5.3 MVP, used by CLI + eval).
 
 use aic_core::{
-    domain::{ChatMessage, SourceRef, Usage},
+    domain::{ChatMessage, ReadScope, SourceRef, Usage},
     AicResult,
 };
 use aic_llm::{ChatOptions, LlmClient};
@@ -27,8 +27,8 @@ impl RagPipeline {
         Self { retriever, llm }
     }
 
-    pub async fn answer(&self, question: &str, tenants: &[String], k: Option<usize>) -> AicResult<RagAnswer> {
-        let hits = self.retriever.retrieve(question, tenants, k.unwrap_or(self.retriever.default_k())).await?;
+    pub async fn answer(&self, question: &str, scope: &ReadScope, k: Option<usize>) -> AicResult<RagAnswer> {
+        let hits = self.retriever.retrieve(question, scope, k.unwrap_or(self.retriever.default_k())).await?;
         let mut reg = SourceRegistry::new();
         for h in &hits {
             reg.add(&h.chunk, h.score);

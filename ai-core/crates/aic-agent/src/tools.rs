@@ -2,7 +2,7 @@
 //! Every tool receives the caller's tenant list ⇒ permission filtering happens
 //! right after retrieval, before anything reaches the LLM (B10.8).
 
-use aic_core::{text::truncate_chars, AicResult};
+use aic_core::{domain::ReadScope, text::truncate_chars, AicResult};
 use aic_rag::{Retriever, SourceRegistry};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -58,18 +58,17 @@ pub struct ToolOutcome {
 
 pub struct ToolContext<'a> {
     pub retriever: &'a Retriever,
-    pub tenants: &'a [String],
+    pub scope: &'a ReadScope,
     pub registry: &'a mut SourceRegistry,
 }
 
 const OBS_SNIPPET: usize = 500;
 
 pub async fn execute(call: &ToolCall, ctx: ToolContext<'_>) -> AicResult<ToolOutcome> {
-    let store = ctx.retriever.store().clone();
     match call {
         ToolCall::SearchKnowledge { query, k } => {
             let k = k.unwrap_or(ctx.retriever.default_k()).clamp(1, 12);
-            let hits = ctx.retriever.retrieve(query, ctx.tenants, k).await?;
+            let hits = ctx.retriever.retrieve(query, ctx.scope, k).await?;
             if hits.is_empty() {
                 return Ok(ToolOutcome {
                     observation: format!("search_knowledge(\"{query}\"): không có kết quả."),
@@ -90,7 +89,7 @@ pub async fn execute(call: &ToolCall, ctx: ToolContext<'_>) -> AicResult<ToolOut
             Ok(ToolOutcome { observation: obs, summary: format!("{} đoạn liên quan", hits.len()) })
         }
         ToolCall::FindDocuments { name } => {
-            let docs = store.find_documents(name, ctx.tenants, 15)?;
+            let docs = ctx.retriever.find_documents(name, ctx.scope, 15).await?;
             let mut obs = format!("find_documents(\"{name}\") → {} file:\n", docs.len());
             for d in &docs {
                 obs.push_str(&format!(
@@ -104,25 +103,23 @@ pub async fn execute(call: &ToolCall, ctx: ToolContext<'_>) -> AicResult<ToolOut
             Ok(ToolOutcome { observation: obs, summary: format!("{} file", docs.len()) })
         }
         ToolCall::GrepDocuments { pattern, regex } => {
-            let matches = store.grep(pattern, ctx.tenants, regex.unwrap_or(false), 12)?;
+            let matches = ctx.retriever.grep(pattern, ctx.scope, regex.unwrap_or(false), 12).await?;
             let mut obs = format!("grep_documents(\"{pattern}\") → {} chỗ:\n", matches.len());
-            for m in &matches {
-                if let Some(chunk) = store.chunk(m.chunk_index) {
-                    let id = ctx.registry.add(&chunk, 1.0);
-                    obs.push_str(&format!(
-                        "[{id}] {} (media_id={}){}{}: …{}…\n",
-                        m.file_name,
-                        m.media_id,
-                        m.section.as_deref().map(|s| format!(" › {s}")).unwrap_or_default(),
-                        m.page.map(|p| format!(" › tr.{p}")).unwrap_or_default(),
-                        m.context.replace('\n', " ")
-                    ));
-                }
+            for (m, chunk) in &matches {
+                let id = ctx.registry.add(chunk, 1.0);
+                obs.push_str(&format!(
+                    "[{id}] {} (media_id={}){}{}: …{}…\n",
+                    m.file_name,
+                    m.media_id,
+                    m.section.as_deref().map(|s| format!(" › {s}")).unwrap_or_default(),
+                    m.page.map(|p| format!(" › tr.{p}")).unwrap_or_default(),
+                    m.context.replace('\n', " ")
+                ));
             }
             Ok(ToolOutcome { observation: obs, summary: format!("{} chỗ khớp", matches.len()) })
         }
         ToolCall::ReadDocument { media_id, section } => {
-            let (meta, chunks, text) = store.read_document(media_id, ctx.tenants, section.as_deref(), 6000)?;
+            let (meta, chunks, text) = ctx.retriever.read_document(media_id, ctx.scope, section.as_deref(), 6000).await?;
             let mut ids = Vec::new();
             for c in chunks.iter().take(12) {
                 ids.push(ctx.registry.add(c, 1.0));

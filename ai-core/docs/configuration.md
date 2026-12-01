@@ -22,6 +22,10 @@
 | `RAG_CHUNK_SIZE` / `RAG_CHUNK_OVERLAP` | `1200` / `150` | Ký tự; overlap < size |
 | `RAG_HYBRID_ENABLED` | `true` | BM25 ⊕ dense (chỉ hiệu lực khi có embedding) |
 | `RAG_MAX_CONTEXT_CHARS` | `12000` | Ngân sách context nguồn |
+| `RAG_MAX_CHUNKS_PER_DOC` | `300` | Trần số đoạn giữ lại cho một tài liệu; phần dư bị bỏ (bảng tính dài / dữ liệu xuất khẩu có thể sinh hàng nghìn đoạn). Đổi trần không tự đánh chỉ mục lại tài liệu cũ |
+| `KNOWLEDGE_URL` | — (local) | Tuỳ chọn: truy vấn chỉ mục của **một ai-core khác** qua `POST /v1/knowledge/{retrieve,find,grep,read}` thay vì `DATA_DIR`. Bố trí hiện tại để trống (chỉ mục ở PC) |
+| `KNOWLEDGE_API_KEY` | = `INTERNAL_API_KEY` | `x-internal-key` gửi tới `KNOWLEDGE_URL` |
+| `KNOWLEDGE_TIMEOUT_S` | `30` | Timeout mỗi truy vấn tới `KNOWLEDGE_URL` |
 | `AGENT_MODE` | `react` | `react` (ReAct + tools) hoặc `rag` (1 bước); realtime có thể ghi đè mỗi request |
 | `AGENT_MAX_STEPS` | `4` | Số vòng quyết định tối đa sau prefetch |
 | `AGENT_HISTORY_WINDOW` | `8` | Số tin gần nhất giữ nguyên văn |

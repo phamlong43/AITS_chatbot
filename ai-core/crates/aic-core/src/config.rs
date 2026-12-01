@@ -61,6 +61,14 @@ pub struct RagSettings {
     pub hybrid_enabled: bool,
     /// Max characters of retrieved context injected into the answer prompt.
     pub max_context_chars: usize,
+    /// Cap on chunks kept per document (long spreadsheets / data dumps); extra chunks are dropped.
+    pub max_chunks_per_doc: usize,
+    /// Remote knowledge service (another ai-core that owns the index, e.g. on the DGX).
+    /// `None` = search the local store in `DATA_DIR`.
+    pub knowledge_url: Option<String>,
+    /// `x-internal-key` sent to the remote knowledge service (default: INTERNAL_API_KEY).
+    pub knowledge_api_key: String,
+    pub knowledge_timeout_secs: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -158,6 +166,11 @@ impl Settings {
                 chunk_overlap: env_parse("RAG_CHUNK_OVERLAP", 150)?,
                 hybrid_enabled: env_bool("RAG_HYBRID_ENABLED", true),
                 max_context_chars: env_parse("RAG_MAX_CONTEXT_CHARS", 12000)?,
+                max_chunks_per_doc: env_parse("RAG_MAX_CHUNKS_PER_DOC", 300)?,
+                knowledge_url: env_opt("KNOWLEDGE_URL").map(|u| u.trim_end_matches('/').to_string()),
+                knowledge_api_key: env_opt("KNOWLEDGE_API_KEY")
+                    .unwrap_or_else(|| env_str("INTERNAL_API_KEY", "dev-internal-key-change-me")),
+                knowledge_timeout_secs: env_parse("KNOWLEDGE_TIMEOUT_S", 30)?,
             },
             agent: AgentSettings {
                 mode: env_parse("AGENT_MODE", AgentMode::React)?,

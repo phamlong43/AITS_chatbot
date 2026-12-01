@@ -138,7 +138,7 @@ impl InferenceService for Service {
             .try_acquire_owned()
             .map_err(|_| Status::resource_exhausted("ai-core is at max concurrent requests"))?;
 
-        let tenants = self.state.access.tenants_for(&req.user_id, &req.department_id).await.map_err(|e| to_status(&e))?;
+        let scope = self.state.access.scope_for(&req.user_id, &req.department_id).await.map_err(|e| to_status(&e))?;
 
         let cancel: CancellationToken = self
             .state
@@ -150,7 +150,7 @@ impl InferenceService for Service {
             conversation_id: req.conversation_id.clone(),
             user_id: req.user_id.clone(),
             text,
-            tenants,
+            scope,
             mode,
         };
 
