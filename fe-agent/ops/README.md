@@ -30,7 +30,7 @@ Chạy từ thư mục gốc (chứa 4 repo):
 
 ```powershell
 # 1 lần: cài toolchain (xem docs/getting-started.md)
-.\fe-agent\ops\scripts\start-all.ps1 -SeedKb     # build release nếu thiếu, nạp KB mẫu, chạy 4 service
+.\fe-agent\ops\scripts\start-all.ps1             # build release nếu thiếu, chạy 4 service
 # mở http://localhost:3000  — đăng nhập admin / Admin@123  hoặc Email OTP (mã dev hiện trên màn hình)
 .\fe-agent\ops\scripts\stop-all.ps1
 ```
@@ -60,7 +60,7 @@ ops/
 
 ## Nguyên tắc (theo timeline)
 
-1. **Đo trước, tối ưu sau** — `aic eval` chạy bộ câu hỏi chuẩn; baseline v0 được lưu ở `ai-core/eval/results/`.
+1. **Đo trước, tối ưu sau** — `aic eval` chạy bộ câu hỏi chuẩn (`ai-core/eval/`, kết quả ở `eval/results/`); cần bộ câu hỏi nghiệp vụ thật trên thư viện số để có baseline.
 2. **Phân quyền fail-closed** — mọi đường lấy tài liệu đều lọc theo tenant; lỗi/timeout khi kiểm quyền ⇒ từ chối.
 3. **Tính năng nặng bật/tắt bằng cờ** — hybrid, agent mode, compaction… cấu hình qua `.env`.
 4. **Một agent chính (ReAct)** điều phối; không làm hệ đa agent ngang hàng.

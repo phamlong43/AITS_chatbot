@@ -11,11 +11,10 @@
 .EXAMPLE
   .\fe-agent\ops\scripts\start-all.ps1            # start (builds release binaries if missing)
   .\fe-agent\ops\scripts\start-all.ps1 -Build     # force `cargo build --release` first
-  .\fe-agent\ops\scripts\start-all.ps1 -SeedKb    # also ingest ai-core\samples\kb into tenant "general"
+  Documents are loaded with `aic sync` (digital library) or uploaded in the UI - see ops\docs\thu-vien-so.md.
 #>
 param(
-    [switch]$Build,
-    [switch]$SeedKb
+    [switch]$Build
 )
 
 $ErrorActionPreference = "Stop"
@@ -56,12 +55,6 @@ foreach ($s in $services) {
         Copy-Item (Join-Path $dir ".env.example") (Join-Path $dir ".env")
         Write-Host "[config] created $($s.Dir)\.env from .env.example" -ForegroundColor Yellow
     }
-}
-
-if ($SeedKb) {
-    Write-Host "[seed] ingesting ai-core\samples\kb into tenant 'general'..." -ForegroundColor Cyan
-    Push-Location (Join-Path $root "ai-core")
-    try { & ".\target\release\aic.exe" ingest samples\kb --tenant general } finally { Pop-Location }
 }
 
 $pids = @()

@@ -36,11 +36,12 @@ script tự tạo `.env` ở lần chạy đầu). Key phải **trùng nhau** gi
 
 ```powershell
 # từ thư mục gốc chứa 4 repo
-.\fe-agent\ops\scripts\start-all.ps1 -SeedKb
+.\fe-agent\ops\scripts\start-all.ps1
 ```
 
-Script sẽ: build release (nếu chưa có) → nạp `ai-core/samples/kb` vào tenant `general`
-→ chạy ai-core, api-core, realtime, fe-agent (ẩn cửa sổ, log ở `<repo>\logs\`) → chờ health.
+Script sẽ: build release (nếu chưa có) → chạy ai-core, api-core, realtime, fe-agent (ẩn cửa sổ, log ở
+`<repo>\logs\`) → chờ health. Tài liệu: thư viện số nạp bằng `aic sync` (xem `thu-vien-so.md`), tài liệu phòng ban
+upload trên giao diện.
 
 Mở **http://localhost:3000**:
 
@@ -51,9 +52,9 @@ Mở **http://localhost:3000**:
 
 | Việc | Cách làm | Kỳ vọng |
 |------|----------|---------|
-| Hỏi có trích dẫn | Chat: "Mua thiết bị 150 triệu cần bao nhiêu báo giá và ai duyệt?" | Trả lời kèm `[D1]…`, bấm chip mở panel nguồn |
-| Hội thoại nhiều lượt | Hỏi tiếp "Còn dưới 20 triệu thì sao?" | Hiểu đúng ngữ cảnh (contextualize) |
-| Agent nhiều công cụ | Bật *Agent*, hỏi "Điều 5 của 15/QĐ-AITS nói gì?" | Thấy chip công cụ, kế hoạch, suy luận thu gọn |
+| Hỏi có trích dẫn | Chat một câu về nội dung có trong thư viện số | Trả lời kèm `[D1]…`, bấm chip mở panel nguồn (đường dẫn = cây thư mục) |
+| Hội thoại nhiều lượt | Hỏi tiếp một câu nối ("còn … thì sao?") | Hiểu đúng ngữ cảnh (contextualize) |
+| Agent nhiều công cụ | Bật *Agent*, hỏi theo mã số / tên văn bản cụ thể | Thấy chip công cụ, kế hoạch, suy luận thu gọn |
 | Ngoài phạm vi | "Giá cổ phiếu công ty hôm nay?" | Từ chối, không bịa |
 | Dừng giữa chừng | Bấm nút ■ khi đang stream | Dừng < 2 s, tin nhắn vẫn được lưu |
 | Phân quyền | Tạo phòng ban, upload file; đăng nhập user OTP khác | User khác không thấy/không hỏi được tài liệu phòng đó |
@@ -62,11 +63,11 @@ CLI (không cần server):
 
 ```bash
 cd ai-core
-./target/release/aic ingest samples/kb --tenant general
-./target/release/aic ask "Nhân viên được nghỉ bao nhiêu ngày phép?"
-./target/release/aic ask --agent "QT-07 gồm những bước nào?"
-./target/release/aic chat
-./target/release/aic eval eval/golden.jsonl --judge
+./target/release/aic stats
+./target/release/aic ask "<câu hỏi>" --tenant thu-vien-so
+./target/release/aic ask --agent "<câu hỏi>" --tenant thu-vien-so
+./target/release/aic chat --tenant thu-vien-so
+./target/release/aic eval eval/golden.jsonl --tenant thu-vien-so --judge   # khi đã có bộ câu hỏi thật (eval/README.md)
 ```
 
 ## 4. Bật embedding BGE-M3 (DGX)

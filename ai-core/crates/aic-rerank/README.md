@@ -20,4 +20,4 @@ src/
 `RERANK_ENABLED`, `RERANK_BASE_URL`, `RERANK_MODEL`, `RERANK_CANDIDATES`.
 
 ## Xong khi
-`aic eval` cho recall@6 và faithfulness ≥ baseline v0; độ trễ p95 tăng < 300 ms.
+`aic eval` (bộ câu hỏi thật trên thư viện số) cho recall@6 và faithfulness ≥ baseline; độ trễ p95 tăng < 300 ms.

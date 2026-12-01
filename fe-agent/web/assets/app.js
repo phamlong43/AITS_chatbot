@@ -310,10 +310,10 @@
 
   // ───────────────────────── L3: chat ─────────────────────────
   const SUGGESTIONS = [
-    ["Nghỉ phép", "Nhân viên được nghỉ bao nhiêu ngày phép năm?"],
-    ["Mua hàng", "Mua thiết bị 150 triệu cần bao nhiêu báo giá và ai duyệt?"],
-    ["Công tác phí", "Định mức tiền phòng khi đi công tác Hà Nội là bao nhiêu?"],
-    ["Bảo mật", "Quy định về mật khẩu và truy cập từ xa như thế nào?"],
+    ["Hệ thống ISO", "Liệt kê các quy trình trong hệ thống ISO"],
+    ["Vận hành khai thác", "Tìm tài liệu hướng dẫn vận hành khai thác (HDVHKT) của một hệ thống"],
+    ["Văn bản quản lý", "Tìm các quyết định, quy định quản lý chung"],
+    ["Hướng dẫn chung", "Thông tin chung và hướng dẫn dành cho nhân viên"],
   ];
 
   let chatCtx = null;
