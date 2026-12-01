@@ -31,7 +31,7 @@ fe-agent/
 ## Chạy
 
 ```bash
-cp .env.example .env
+# cấu hình chung: ../.env (copy từ ../.env.example ở thư mục platform)
 cargo run --release       # http://localhost:3000
 ```
 
