@@ -1,0 +1,417 @@
+openapi: 3.0.3
+info:
+  title: AITS api-core
+  version: 0.1.0
+  description: |
+    Xác thực (local / Email OTP / LDAP), người dùng, phòng ban (= tenant), tài liệu.
+
+    **Cách thử:** gọi `POST /api/v1/auth/login` với `admin` / `Admin@123`, copy `access_token`,
+    bấm **Authorize** → dán vào `bearerAuth`.
+servers:
+  - url: /
+tags:
+  - name: auth
+  - name: users
+  - name: departments
+  - name: documents
+  - name: internal
+    description: Chỉ dành cho ai-core (header `x-internal-key`)
+  - name: ops
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [ops]
+      security: []
+      summary: Health check
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              example: { status: ok, service: api-core, users: 2, departments: 2, documents: 1 }
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      security: []
+      summary: Đăng nhập bằng tài khoản nội bộ hoặc LDAP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, example: admin }
+                password: { type: string, example: "Admin@123" }
+                provider: { type: string, enum: [local, ldap], default: local }
+      responses:
+        "200": { $ref: "#/components/responses/TokenPair" }
+        "401": { $ref: "#/components/responses/Error" }
+        "503": { description: LDAP chưa cấu hình, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/auth/otp/request:
+    post:
+      tags: [auth]
+      security: []
+      summary: Gửi mã OTP qua email (bản dev trả `dev_code`)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, example: nhanvien@aits.local }
+      responses:
+        "200":
+          description: Đã gửi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sent: { type: boolean }
+                  expires_in: { type: integer, description: giây }
+                  resend_after: { type: integer, description: giây }
+                  dev_code: { type: string, nullable: true }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/otp/verify:
+    post:
+      tags: [auth]
+      security: []
+      summary: Xác minh OTP (tự tạo user + vào phòng `general`)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code]
+              properties:
+                email: { type: string, format: email }
+                code: { type: string, example: "123456" }
+      responses:
+        "200": { $ref: "#/components/responses/TokenPair" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [auth]
+      security: []
+      summary: Đổi refresh token lấy cặp token mới (token cũ bị thu hồi)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshBody" }
+      responses:
+        "200": { $ref: "#/components/responses/TokenPair" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      security: []
+      summary: Thu hồi refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshBody" }
+      responses:
+        "200": { description: OK, content: { application/json: { example: { ok: true } } } }
+
+  /api/v1/users/me:
+    get:
+      tags: [users]
+      summary: Thông tin user hiện tại, phòng ban và tenant được đọc
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+                  departments:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        role: { $ref: "#/components/schemas/MemberRole" }
+                  readable_tenants: { type: array, items: { type: string } }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /api/v1/departments:
+    get:
+      tags: [departments]
+      summary: Phòng ban của tôi (admin thấy tất cả) kèm số liệu
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, additionalProperties: true } }
+    post:
+      tags: [departments]
+      summary: Tạo phòng ban (người tạo là owner, id = slug của tên)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: Phòng Kế toán }
+                description: { type: string }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Department" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /api/v1/departments/{id}:
+    parameters: [{ $ref: "#/components/parameters/DeptId" }]
+    get:
+      tags: [departments]
+      summary: Chi tiết phòng ban (thành viên)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  department: { $ref: "#/components/schemas/Department" }
+                  my_role: { $ref: "#/components/schemas/MemberRole" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/departments/{id}/members:
+    parameters: [{ $ref: "#/components/parameters/DeptId" }]
+    get:
+      tags: [departments]
+      summary: Danh sách thành viên
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object, additionalProperties: true } } } } }
+    post:
+      tags: [departments]
+      summary: Mời thành viên (owner). Email chưa có ⇒ tạo tài khoản OTP chờ
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                role: { $ref: "#/components/schemas/MemberRole" }
+      responses:
+        "200": { description: OK }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/v1/departments/{id}/members/{user_id}:
+    parameters:
+      - { $ref: "#/components/parameters/DeptId" }
+      - { name: user_id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [departments]
+      summary: Xoá thành viên (owner, phải còn ≥ 1 owner)
+      responses:
+        "200": { description: OK }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/v1/departments/{id}/documents:
+    parameters: [{ $ref: "#/components/parameters/DeptId" }]
+    get:
+      tags: [documents]
+      summary: Danh sách tài liệu + trạng thái index từ ai-core
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/DocumentView" } } } } }
+    post:
+      tags: [documents]
+      summary: Upload (owner ⇒ publish + index ngay; member ⇒ PENDING_APPROVAL)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: array
+                  items: { type: string, format: binary }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Document" } } } } }
+        "413": { $ref: "#/components/responses/Error" }
+
+  /api/v1/documents/{id}:
+    parameters: [{ $ref: "#/components/parameters/DocId" }]
+    delete:
+      tags: [documents]
+      summary: Xoá tài liệu (owner hoặc người tải) — gỡ khỏi kho RAG
+      responses:
+        "200": { description: OK }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/v1/documents/{id}/publish:
+    parameters: [{ $ref: "#/components/parameters/DocId" }]
+    post:
+      tags: [documents]
+      summary: Duyệt ⇒ index (owner)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Document" } } } }
+
+  /api/v1/documents/{id}/reject:
+    parameters: [{ $ref: "#/components/parameters/DocId" }]
+    post:
+      tags: [documents]
+      summary: Từ chối (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Document" } } } }
+
+  /api/v1/documents/{id}/reindex:
+    parameters: [{ $ref: "#/components/parameters/DocId" }]
+    post:
+      tags: [documents]
+      summary: Index lại (owner)
+      responses:
+        "200": { description: OK }
+
+  /api/v1/documents/{id}/content:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: media_id (id tài liệu hoặc id nạp ngoài từ CLI)
+        schema: { type: string }
+    get:
+      tags: [documents]
+      summary: Toàn văn cho panel trích dẫn (không có quyền ⇒ 404)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  document: { type: object, additionalProperties: true }
+                  chunk_count: { type: integer }
+                  text: { type: string }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /internal/v1/users/{user_id}/tenants:
+    parameters:
+      - { name: user_id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [internal]
+      security: [{ internalKey: [] }]
+      summary: Tenant user được đọc (ai-core gọi để kiểm quyền)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              example: { user_id: "u_123", tenants: [general] }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+    internalKey: { type: apiKey, in: header, name: x-internal-key }
+  parameters:
+    DeptId: { name: id, in: path, required: true, schema: { type: string, example: general } }
+    DocId: { name: id, in: path, required: true, schema: { type: string } }
+  responses:
+    TokenPair:
+      description: Cặp token
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/TokenPair" }
+    Error:
+      description: Lỗi
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        status: { type: integer }
+    RefreshBody:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+    TokenPair:
+      type: object
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        token_type: { type: string, example: Bearer }
+        expires_in: { type: integer, description: giây }
+        user: { $ref: "#/components/schemas/User" }
+    MemberRole: { type: string, enum: [owner, member] }
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        username: { type: string, nullable: true }
+        email: { type: string }
+        name: { type: string }
+        role: { type: string, enum: [admin, user] }
+        provider: { type: string, enum: [local, otp, ldap, google] }
+        active: { type: boolean }
+        created_at: { type: string, format: date-time }
+    Department:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+    Document:
+      type: object
+      properties:
+        id: { type: string }
+        department_id: { type: string }
+        file_name: { type: string }
+        size_bytes: { type: integer }
+        uploaded_by: { type: string }
+        status: { type: string, enum: [PENDING_APPROVAL, PUBLISHED, REJECTED] }
+        reject_reason: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    DocumentView:
+      allOf:
+        - $ref: "#/components/schemas/Document"
+        - type: object
+          properties:
+            index_state: { type: string, enum: [PENDING, PROCESSING, DONE, FAILED], nullable: true }
+            external: { type: boolean, description: Nạp ngoài (CLI/sync) }
