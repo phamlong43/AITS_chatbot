@@ -1,0 +1,202 @@
+openapi: 3.0.3
+info:
+  title: AITS realtime
+  version: 0.1.0
+  description: |
+    Phiên chat + stream câu trả lời (SSE, định dạng AI SDK UI Message Stream v1) ⇄ ai-core gRPC.
+
+    **Cách thử:** lấy `access_token` từ api-core (`POST http://localhost:8082/api/v1/auth/login`,
+    hoặc Swagger của api-core tại http://localhost:8082/swagger), bấm **Authorize** → dán vào `bearerAuth`.
+
+    `POST /api/v1/chat` trả về `text/event-stream`; Swagger UI chỉ hiển thị khi stream kết thúc
+    (muốn xem từng chunk dùng `curl -N`).
+servers:
+  - url: /
+tags:
+  - name: chat
+  - name: sessions
+  - name: ops
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [ops]
+      security: []
+      summary: Health check
+      responses:
+        "200": { description: OK, content: { application/json: { example: { status: ok, service: realtime } } } }
+
+  /api/v1/chat:
+    post:
+      tags: [chat]
+      summary: Gửi tin nhắn và nhận câu trả lời dạng stream
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sessionId: { type: string, description: Bỏ trống ⇒ tạo phiên mới (id trả trong chunk `data-session`) }
+                departmentId: { type: string, description: Giới hạn phạm vi tìm; bỏ trống = mọi phòng ban được đọc }
+                agentEnabled: { type: boolean, default: true, description: "true = agent ReAct, false = RAG 1 bước" }
+                idempotencyKey: { type: string }
+                message: { $ref: "#/components/schemas/UIMessage" }
+                messages:
+                  type: array
+                  description: Dạng useChat (lấy tin cuối cùng của user) — dùng thay `message`
+                  items: { $ref: "#/components/schemas/UIMessage" }
+            example:
+              agentEnabled: true
+              message:
+                role: user
+                parts: [{ type: text, text: "Phụ cấp lưu trú công tác trong nước là bao nhiêu?" }]
+      responses:
+        "200":
+          description: |
+            SSE, header `x-vercel-ai-ui-message-stream: v1`. Mỗi dòng `data: {json}`; kết thúc bằng `data: [DONE]`.
+            Các `type`: start, data-session, start-step, data-status, tool-input-available, tool-output-available,
+            data-plan, reasoning-start/delta/end, text-start/delta/end, source-document, data-verification,
+            data-title, error, finish-step, finish.
+          content:
+            text/event-stream:
+              schema: { type: string }
+              example: |
+                data: {"type":"start","messageId":"m_1"}
+                data: {"type":"data-session","data":{"sessionId":"s_1"},"transient":true}
+                data: {"type":"text-delta","id":"t_1","delta":"Mức phụ cấp là 300.000 đồng/ngày [D1]."}
+                data: {"type":"source-document","sourceId":"D1","mediaType":"text/plain","title":"Quy chế công tác phí"}
+                data: {"type":"finish","messageMetadata":{"finishReason":"stop"}}
+                data: [DONE]
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { description: sessionId không tồn tại / không thuộc user, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/chat/{session_id}/stop:
+    parameters:
+      - { name: session_id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [chat]
+      summary: Dừng lượt đang chạy
+      responses:
+        "200": { description: OK, content: { application/json: { example: { accepted: true } } } }
+
+  /api/v1/chat-sessions:
+    get:
+      tags: [sessions]
+      summary: Danh sách phiên (mới nhất trước)
+      parameters:
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 20 } }
+        - { name: archived, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Session" } }
+                  page: { type: integer }
+                  limit: { type: integer }
+                  total: { type: integer }
+    post:
+      tags: [sessions]
+      summary: Tạo phiên
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                departmentId: { type: string }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+
+  /api/v1/chat-sessions/{id}:
+    parameters: [{ $ref: "#/components/parameters/SessionId" }]
+    get:
+      tags: [sessions]
+      summary: Chi tiết phiên
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [sessions]
+      summary: Đổi tên / lưu trữ
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                archived: { type: boolean }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+    delete:
+      tags: [sessions]
+      summary: Xoá mềm
+      responses:
+        "200": { description: OK, content: { application/json: { example: { deleted: true } } } }
+
+  /api/v1/chat-sessions/{id}/messages:
+    parameters: [{ $ref: "#/components/parameters/SessionId" }]
+    get:
+      tags: [sessions]
+      summary: Lịch sử tin nhắn (UIMessage[])
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/UIMessage" } }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT, description: access_token do api-core cấp }
+  parameters:
+    SessionId: { name: id, in: path, required: true, schema: { type: string } }
+  responses:
+    Error:
+      description: Lỗi
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        status: { type: integer }
+    UIMessage:
+      type: object
+      properties:
+        id: { type: string }
+        role: { type: string, enum: [user, assistant] }
+        parts:
+          type: array
+          items:
+            type: object
+            properties:
+              type: { type: string, example: text, description: "text | reasoning | tool-* | source-document | data-plan" }
+              text: { type: string }
+            additionalProperties: true
+        metadata: { type: object, additionalProperties: true }
+    Session:
+      type: object
+      properties:
+        id: { type: string }
+        user_id: { type: string }
+        title: { type: string }
+        department_id: { type: string, nullable: true }
+        archived: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
