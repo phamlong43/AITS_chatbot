@@ -1,0 +1,17 @@
+[package]
+name = "aic-ingest"
+description = "Document loaders (pdf/docx/xlsx/pptx/html/md/txt/csv) and structure-aware chunking"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aic-core.workspace = true
+zip.workspace = true
+quick-xml.workspace = true
+pdf-extract.workspace = true
+regex.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+sha2.workspace = true
+hex.workspace = true
