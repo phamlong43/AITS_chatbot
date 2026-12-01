@@ -1,0 +1,20 @@
+[package]
+name = "aic-rag"
+description = "Knowledge store, BM25 + dense hybrid retrieval, grounded answer prompts and the minimal RAG pipeline"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aic-core.workspace = true
+aic-llm.workspace = true
+aic-ingest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+parking_lot.workspace = true
+regex.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+tokio.workspace = true
