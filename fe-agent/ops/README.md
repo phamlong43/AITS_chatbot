@@ -35,14 +35,17 @@ Chạy từ thư mục gốc (chứa 4 repo):
 .\fe-agent\ops\scripts\stop-all.ps1
 ```
 
-Chạy riêng một service: `<repo>\scripts
-un.ps1` (đọc `<repo>\.env`).
+Chạy riêng một service: `<repo>\scripts\run.ps1` (đọc `<repo>\.env`).
+
+Trên Linux: `fe-agent/ops/scripts/start-all.sh [--build]` / `stop-all.sh` (cùng thứ tự, log ở `<repo>/logs/service.log`;
+build offline bằng crate đã vendor: đặt `CARGO_VENDOR_ROOT`).
 
 ## Tài liệu
 
 - [docs/getting-started.md](docs/getting-started.md) — cài đặt, chạy, kiểm thử end-to-end
 - [docs/architecture.md](docs/architecture.md) — kiến trúc tổng, luồng dữ liệu, bảo mật, hợp đồng giữa các repo
 - [docs/timeline-mapping.md](docs/timeline-mapping.md) — đối chiếu từng task timeline ↔ code, trạng thái
+- [docs/thu-vien-so.md](docs/thu-vien-so.md) — đồng bộ thư viện số: kiến trúc PC ↔ DGX, ACL, phân quyền, tiến độ
 - [docs/adr/](docs/adr/README.md) — các quyết định kiến trúc · [docs/pilot/](docs/pilot/README.md)
 - Mỗi repo có `README.md` + `docs/` riêng (kiến trúc, API, cấu hình, phát triển).
 
@@ -50,8 +53,9 @@ un.ps1` (đọc `<repo>\.env`).
 
 ```text
 ops/
-├── scripts/      # start-all.ps1, stop-all.ps1 (cả hệ thống)
-└── docs/         # getting-started, architecture, timeline-mapping, adr/, pilot/
+├── scripts/      # start-all.ps1 / stop-all.ps1 (Windows), start-all.sh / stop-all.sh (Linux)
+├── thuvienso/    # script đồng bộ thư viện số chạy trên DGX: mirror.py, acl_scan.py
+└── docs/         # getting-started, architecture, timeline-mapping, thu-vien-so, adr/, pilot/
 ```
 
 ## Nguyên tắc (theo timeline)

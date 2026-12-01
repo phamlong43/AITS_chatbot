@@ -17,7 +17,7 @@ Nguồn: `C:\aits\timelineChatbot_RAG.xlsx` (v3). Ký hiệu: ✅ đã có và c
 | B2.4 | Ingest worker PENDING/DONE/FAILED + retry | ✅ | `aic-server/src/ingest.rs` |
 | B2.5 | Sửa/xoá tài liệu → xoá point cũ | ✅ | `KnowledgeStore::upsert/delete` |
 | B2.6 | Nạp hàng loạt, idempotent | ✅ | `aic ingest` (media_id tất định + sha256) |
-| B3.x | Đồng bộ thư viện số SMB → MinIO, OCR | ⬜ | Đường vào đã sẵn: `POST /v1/ingest` với `path` (breadcrumb); OCR: loader báo "needs OCR" |
+| B3.x | Đồng bộ thư viện số, ACL, OCR | 🟡 | Tài liệu 6 share đã chép lên DGX (`ops/thuvienso/mirror.py`), quét ACL (`acl_scan.py`), lệnh `aic sync` (cây thư mục → đường dẫn, tăng dần). Còn: nguồn SSH cho PC, ACL vào chỉ mục, OCR. Chi tiết: `docs/thu-vien-so.md` |
 | B4.1 | Bộ câu hỏi chuẩn | 🟡 | `ai-core/eval/golden.jsonl` (15 câu, 4 nhóm) — cần nghiệp vụ mở rộng lên 30–50 |
 | B4.2 | Script chấm recall@k / faithfulness / citation / refusal | ✅ | `aic eval [--judge]` → `eval/results/*.json` |
 | B5.1 | Tìm top-k BẮT BUỘC lọc tenant | ✅ | `Retriever::retrieve`, `AicError::TenantRequired` |
@@ -56,12 +56,12 @@ Nguồn: `C:\aits\timelineChatbot_RAG.xlsx` (v3). Ký hiệu: ✅ đã có và c
 | Task | Nội dung | Trạng thái | Code |
 |------|----------|-----------|------|
 | B10.1 | Đăng nhập OTP (+ Google), refresh/logout | ✅ OTP · ⬜ Google | `api-core/src/http/auth.rs` |
-| B10.2 | Đăng nhập LDAP/AD, chuẩn hoá tên, admin dự phòng, 503 khi LDAP sập | 🟡 | adapter `auth/ldap.rs` (trả 503 tới khi cấu hình bind); admin local ✅ |
+| B10.2 | Đăng nhập LDAP/AD, chuẩn hoá tên, admin dự phòng, 503 khi LDAP sập | 🟡 | `auth/ldap.rs`: bind TLS `AITS\user`, `objectSid` + `tokenGroups`, nhiều DC dự phòng — code + test xong; **chưa chạy thật vì PC (VPN) không tới được DC** |
 | B10.3 | `/users/me`, truyền user_id đã xác thực sang ai-core | ✅ | `http/users.rs`, realtime → `InferRequest.user_id` |
 | B10.4 | Phòng ban + thành viên + vai trò | ✅ | `http/departments.rs` |
 | B10.5 | Upload → duyệt/publish → ingest | ✅ | `http/documents.rs` |
 | B10.6 | API access-check cho ai-core, lỗi ⇒ deny | ✅ | `http/internal.rs` + `aic-server/src/access.rs` |
-| B10.8 | Lọc quyền mọi đường lấy tài liệu | ✅ | mọi API `KnowledgeStore` nhận tenant list |
+| B10.8 | Lọc quyền mọi đường lấy tài liệu | ✅ | mọi API `KnowledgeStore` nhận `ReadScope` (tenant + SID); ACL nguồn của thư viện số lọc ngay trong BM25/dense/grep/find/read/list (test `store::tests::source_acl_filters_every_read_path`) |
 | B10.9 | Bộ test rò rỉ | 🟡 | kiểm thử thủ công trong `getting-started.md`; cần tự động hoá |
 | B11.1 | Bảng chat_sessions/messages | ✅ | `realtime/src/store.rs` |
 | B11.2 | gRPC → SSE (AI SDK UI Message), lưu tin | ✅ | `realtime/src/http/chat.rs`, `ui_stream.rs` |
