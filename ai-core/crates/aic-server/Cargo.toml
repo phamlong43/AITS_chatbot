@@ -1,0 +1,39 @@
+[package]
+name = "aic-server"
+description = "ai-core service: gRPC InferenceService (streaming) + HTTP admin/ingest API + ingest worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ai-core-server"
+path = "src/main.rs"
+
+[dependencies]
+aic-core.workspace = true
+aic-llm.workspace = true
+aic-ingest.workspace = true
+aic-rag.workspace = true
+aic-agent.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tokio-util.workspace = true
+futures.workspace = true
+axum.workspace = true
+tower-http.workspace = true
+tonic.workspace = true
+prost.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+base64.workspace = true
+parking_lot.workspace = true
+
+[build-dependencies]
+tonic-build.workspace = true
+protoc-bin-vendored.workspace = true

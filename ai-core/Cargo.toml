@@ -1,0 +1,75 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/aic-core",
+    "crates/aic-llm",
+    "crates/aic-ingest",
+    "crates/aic-rag",
+    "crates/aic-agent",
+    "crates/aic-server",
+    "crates/aic-cli",
+    # scaffolds (interfaces only, not wired yet) — see each crate README
+    "crates/aic-rerank",
+    "crates/aic-web",
+    "crates/aic-memory",
+    "crates/aic-skills",
+    "crates/aic-guard",
+    "crates/aic-sync",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Proprietary"
+
+[workspace.dependencies]
+# internal crates
+aic-core = { path = "crates/aic-core" }
+aic-llm = { path = "crates/aic-llm" }
+aic-ingest = { path = "crates/aic-ingest" }
+aic-rag = { path = "crates/aic-rag" }
+aic-agent = { path = "crates/aic-agent" }
+
+# async / runtime
+tokio = { version = "1", features = ["full"] }
+tokio-stream = "0.1"
+tokio-util = "0.7"
+futures = "0.3"
+async-stream = "0.3"
+async-trait = "0.1"
+
+# web / rpc
+axum = "0.8"
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+tonic = "0.12"
+prost = "0.13"
+tonic-build = "0.12"
+protoc-bin-vendored = "3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "native-tls"] }
+
+# serde / utils
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+dotenvy = "0.15"
+regex = "1"
+unicode-normalization = "0.1"
+base64 = "0.22"
+sha2 = "0.10"
+hex = "0.4"
+clap = { version = "4", features = ["derive", "env"] }
+parking_lot = "0.12"
+
+# document parsing (pure Rust, no C toolchain needed)
+zip = { version = "2", default-features = false, features = ["deflate"] }
+quick-xml = "0.37"
+pdf-extract = "0.7"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

@@ -1,0 +1,204 @@
+//! Internal HTTP API (consumed by api-core and operators). Every route except
+//! `/health` requires header `x-internal-key: $INTERNAL_API_KEY`.
+
+use std::sync::Arc;
+
+use aic_core::AicError;
+use axum::{
+    extract::{DefaultBodyLimit, Path, Query, Request, State},
+    http::StatusCode,
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+    routing::{delete, get, post},
+    Json, Router,
+};
+use base64::Engine;
+use serde::Deserialize;
+use serde_json::json;
+use tokio_util::sync::CancellationToken;
+use tower_http::trace::TraceLayer;
+use tracing::info;
+
+use crate::{ingest::IngestJob, state::AppState};
+
+type S = State<Arc<AppState>>;
+
+pub struct ApiError(StatusCode, String);
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        (self.0, Json(json!({"error": self.1}))).into_response()
+    }
+}
+
+impl From<AicError> for ApiError {
+    fn from(e: AicError) -> Self {
+        let code = match &e {
+            AicError::InvalidArgument(_) | AicError::UnsupportedFormat(_) | AicError::Parse(_) => StatusCode::BAD_REQUEST,
+            AicError::TenantRequired | AicError::PermissionDenied(_) => StatusCode::FORBIDDEN,
+            AicError::NotFound(_) => StatusCode::NOT_FOUND,
+            _ => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        ApiError(code, e.to_string())
+    }
+}
+
+impl From<anyhow::Error> for ApiError {
+    fn from(e: anyhow::Error) -> Self {
+        ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
+    }
+}
+
+type ApiResult<T> = Result<T, ApiError>;
+
+async fn require_internal_key(State(state): S, req: Request, next: Next) -> Response {
+    let ok = req
+        .headers()
+        .get("x-internal-key")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v == state.settings.access.internal_api_key)
+        .unwrap_or(false);
+    if !ok {
+        return ApiError(StatusCode::UNAUTHORIZED, "missing or invalid x-internal-key".into()).into_response();
+    }
+    next.run(req).await
+}
+
+fn parse_tenants(s: &Option<String>) -> Vec<String> {
+    s.as_deref().unwrap_or("").split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect()
+}
+
+async fn health(State(st): S) -> impl IntoResponse {
+    let stats = st.store.stats();
+    Json(json!({
+        "status": "ok",
+        "service": st.settings.service_name,
+        "llm_model": st.settings.llm.model,
+        "embeddings": st.settings.embedding.base_url.is_some(),
+        "documents": stats.documents,
+        "chunks": stats.chunks,
+    }))
+}
+
+async fn stats(State(st): S) -> impl IntoResponse {
+    Json(st.store.stats())
+}
+
+#[derive(Deserialize)]
+struct IngestBody {
+    media_id: Option<String>,
+    tenant_id: String,
+    file_name: String,
+    path: Option<String>,
+    content_base64: String,
+}
+
+async fn ingest(State(st): S, Json(b): Json<IngestBody>) -> ApiResult<impl IntoResponse> {
+    if b.tenant_id.trim().is_empty() {
+        return Err(AicError::TenantRequired.into());
+    }
+    if !aic_ingest::is_supported(&b.file_name) {
+        return Err(AicError::UnsupportedFormat(b.file_name).into());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(b.content_base64.as_bytes())
+        .map_err(|e| ApiError(StatusCode::BAD_REQUEST, format!("content_base64: {e}")))?;
+    let media_id = b.media_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let status = st
+        .ingest
+        .enqueue(IngestJob { media_id, tenant_id: b.tenant_id, file_name: b.file_name, path: b.path, bytes })
+        .await?;
+    Ok((StatusCode::ACCEPTED, Json(status)))
+}
+
+async fn ingest_status(State(st): S, Path(media_id): Path<String>) -> ApiResult<impl IntoResponse> {
+    st.ingest.status(&media_id).map(Json).ok_or(ApiError(StatusCode::NOT_FOUND, "unknown media_id".into()))
+}
+
+#[derive(Deserialize)]
+struct BatchStatus {
+    media_ids: Vec<String>,
+}
+
+async fn ingest_status_batch(State(st): S, Json(b): Json<BatchStatus>) -> impl IntoResponse {
+    let map: serde_json::Map<String, serde_json::Value> = b
+        .media_ids
+        .iter()
+        .filter_map(|id| st.ingest.status(id).map(|s| (id.clone(), serde_json::to_value(s).unwrap_or_default())))
+        .collect();
+    Json(map)
+}
+
+#[derive(Deserialize)]
+struct TenantQuery {
+    tenants: Option<String>,
+    section: Option<String>,
+}
+
+async fn list_documents(State(st): S, Query(q): Query<TenantQuery>) -> ApiResult<impl IntoResponse> {
+    Ok(Json(st.store.list_documents(&parse_tenants(&q.tenants))?))
+}
+
+async fn delete_document(State(st): S, Path(media_id): Path<String>) -> ApiResult<impl IntoResponse> {
+    let store = st.store.clone();
+    let id = media_id.clone();
+    let existed = tokio::task::spawn_blocking(move || store.delete(&id)).await.map_err(|e| anyhow::anyhow!(e))??;
+    st.ingest.remove(&media_id);
+    Ok(Json(json!({"deleted": existed})))
+}
+
+async fn document_content(
+    State(st): S,
+    Path(media_id): Path<String>,
+    Query(q): Query<TenantQuery>,
+) -> ApiResult<impl IntoResponse> {
+    let (meta, chunks, text) = st.store.read_document(&media_id, &parse_tenants(&q.tenants), q.section.as_deref(), 200_000)?;
+    Ok(Json(json!({"document": meta, "chunk_count": chunks.len(), "text": text})))
+}
+
+#[derive(Deserialize)]
+struct AskBody {
+    question: String,
+    tenants: Vec<String>,
+    k: Option<usize>,
+}
+
+/// Debug endpoint: fixed RAG pipeline, non-streaming.
+async fn ask(State(st): S, Json(b): Json<AskBody>) -> ApiResult<impl IntoResponse> {
+    let a = st.pipeline.answer(&b.question, &b.tenants, b.k).await?;
+    Ok(Json(json!({"answer": a.answer, "cited": a.cited, "retrieved": a.retrieved, "usage": a.usage})))
+}
+
+async fn reload(State(st): S) -> ApiResult<impl IntoResponse> {
+    let store = st.store.clone();
+    tokio::task::spawn_blocking(move || store.reload()).await.map_err(|e| anyhow::anyhow!(e))??;
+    Ok(Json(st.store.stats()))
+}
+
+pub fn router(state: Arc<AppState>) -> Router {
+    let internal = Router::new()
+        .route("/v1/stats", get(stats))
+        .route("/v1/ingest", post(ingest))
+        .route("/v1/ingest/status", post(ingest_status_batch))
+        .route("/v1/ingest/{media_id}", get(ingest_status))
+        .route("/v1/documents", get(list_documents))
+        .route("/v1/documents/{media_id}", delete(delete_document))
+        .route("/v1/documents/{media_id}/content", get(document_content))
+        .route("/v1/ask", post(ask))
+        .route("/v1/admin/reload", post(reload))
+        .layer(middleware::from_fn_with_state(state.clone(), require_internal_key));
+    Router::new()
+        .route("/health", get(health))
+        .merge(crate::swagger::routes())
+        .merge(internal)
+        .layer(DefaultBodyLimit::max(100 * 1024 * 1024))
+        .layer(TraceLayer::new_for_http())
+        .with_state(state)
+}
+
+pub async fn serve(state: Arc<AppState>, addr: String, shutdown: CancellationToken) -> anyhow::Result<()> {
+    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    info!(%addr, "HTTP admin API listening");
+    axum::serve(listener, router(state)).with_graceful_shutdown(shutdown.cancelled_owned()).await?;
+    Ok(())
+}
