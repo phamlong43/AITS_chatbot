@@ -1,0 +1,68 @@
+// Contract between realtime (client) and ai-core (server).
+// SOURCE OF TRUTH lives in the ai-core repo; realtime vendors a copy under proto/.
+// Rules: only add fields with new numbers; never renumber or change types (timeline B7.1).
+syntax = "proto3";
+package aits.inference.v1;
+
+service InferenceService {
+  // Run one chat turn; the answer streams back chunk by chunk.
+  rpc InferChat(InferRequest) returns (stream InferChunk);
+  // Summarize the first message → short conversation title.
+  rpc GenerateTitle(GenerateTitleRequest) returns (GenerateTitleResponse);
+  // Stop the in-flight turn of a conversation, keeping what was streamed.
+  rpc CancelInfer(CancelRequest) returns (CancelResponse);
+}
+
+message GenerateTitleRequest  { string message_text = 1; optional string conversation_id = 2; }
+message GenerateTitleResponse { string title = 1; }
+
+message CancelRequest  { string conversation_id = 1; }
+// accepted=false = nothing was running; not an error.
+message CancelResponse { bool accepted = 1; }
+
+message InferRequest {
+  string conversation_id               = 1;   // = realtime session id
+  UiMessage message                    = 2;   // the single new user message
+  optional string parent_checkpoint_id = 3;   // reserved (conversation fork — E2)
+  AgentState agent_state               = 4;
+  string department_id                 = 5;   // department the chat is scoped to (tenant)
+  optional string model                = 6;   // reserved: model override
+  optional string idempotency_key      = 7;   // same key ⇒ no second LLM call
+  optional string access_token         = 8;   // reserved: call back services as the user
+  optional string refresh_token        = 9;   // reserved
+  optional string skill_id             = 10;  // reserved (skills — B9.17)
+  string user_id                       = 11;  // verified user id (from the api-core JWT)
+}
+
+// parts_json = AI SDK UIMessage parts, e.g. [{"type":"text","text":"..."}]
+message UiMessage  { string id = 1; string role = 2; string parts_json = 3; string metadata_json = 4; }
+// is_agent_enabled: true = ReAct agent with tools, false = fixed RAG pipeline; unset = server default.
+message AgentState { optional string thinking_mode = 1; optional bool is_agent_enabled = 2; }
+
+message InferChunk { oneof event {
+  TextDelta text_delta = 1; ReasoningDelta reasoning_delta = 2;
+  ToolInput tool_input = 3; ToolOutput tool_output = 4;
+  DataPart data = 5; Usage usage = 6; Finish finish = 7; ErrorEvent error = 8;
+  SourceUrl source = 9;
+  DocumentSource document_source = 10;   // internal document backing the answer ([D1] …)
+} }
+message TextDelta      { string id = 1; string delta = 2; }
+message ReasoningDelta { string id = 1; string delta = 2; }
+message ToolInput      { string tool_call_id = 1; string tool_name = 2; string input_json = 3; bool final = 4; }
+message ToolOutput     { string tool_call_id = 1; string output_json = 2; optional string error_text = 3; }
+// name: "status" | "plan" | "verification"; data_json: JSON payload; transient: UI-only, not persisted.
+message DataPart       { string name = 1; string data_json = 2; bool transient = 3; }
+message Usage          { int64 prompt_tokens = 1; int64 completion_tokens = 2; int64 total_tokens = 3; double total_cost_usd = 4; string model = 5; }
+message Finish         { string finish_reason = 1; string checkpoint_id = 2; optional string media_id = 3; optional string file_name = 4; optional string mime_type = 5; }
+message ErrorEvent     { string error_text = 1; }
+message SourceUrl      { string source_id = 1; string url = 2; optional string title = 3; }
+message DocumentSource {
+  string source_id = 1;            // "D1"
+  string media_id  = 2;
+  string tenant_id = 3;
+  string file_name = 4;
+  optional string section = 5;     // "Chương II › Điều 5"
+  optional uint32 page = 6;
+  string snippet = 7;
+  float score = 8;
+}
