@@ -101,12 +101,6 @@ fn env_str(key: &str, default: &str) -> String {
     std::env::var(key).ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| default.to_string())
 }
 
-/// Service-scoped key first (`AI_CORE_X`, used in the shared platform `.env`), then the plain key `X`
-/// (standalone deployments where the service gets its own environment).
-fn env_scoped(key: &str, default: &str) -> String {
-    env_str(&format!("AI_CORE_{key}"), &env_str(key, default))
-}
-
 fn env_opt(key: &str) -> Option<String> {
     std::env::var(key).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
@@ -127,8 +121,7 @@ fn env_bool(key: &str, default: bool) -> bool {
 impl Settings {
     /// Load `.env` (if present) then read the environment.
     pub fn load() -> AicResult<Self> {
-        // env: real environment > $AITS_ENV_FILE > nearest .env walking up from cwd (platform root .env)
-        if let Ok(p) = std::env::var("AITS_ENV_FILE") { let _ = dotenvy::from_path(p); } else { let _ = dotenvy::dotenv(); }
+        let _ = dotenvy::dotenv();
         Self::from_env()
     }
 
@@ -136,9 +129,9 @@ impl Settings {
         let model = env_str("LLM_MODEL", "qwen3-30b-a3b-instruct");
         let settings = Settings {
             service_name: env_str("SERVICE_NAME", "ai-core"),
-            data_dir: PathBuf::from(env_scoped("DATA_DIR", "./data")),
-            grpc_addr: env_scoped("GRPC_ADDR", "0.0.0.0:50051"),
-            http_addr: env_scoped("HTTP_ADDR", "0.0.0.0:8081"),
+            data_dir: PathBuf::from(env_str("DATA_DIR", "./data")),
+            grpc_addr: env_str("GRPC_ADDR", "0.0.0.0:50051"),
+            http_addr: env_str("HTTP_ADDR", "0.0.0.0:8081"),
             max_concurrent_rpc: env_parse("MAX_CONCURRENT_RPC", 100)?,
             llm: LlmSettings {
                 base_url: env_str("LLM_BASE_URL", "http://10.10.4.33:8020/v1").trim_end_matches('/').to_string(),

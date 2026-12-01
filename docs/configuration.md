@@ -1,6 +1,6 @@
 # ai-core — Cấu hình
 
-Đọc từ biến môi trường hoặc file `.env`. Trong bộ platform, mọi key nằm ở **một file duy nhất** `C:\AI-platform\.env` (mẫu: `.env.example` ở thư mục gốc) — service tự tìm `.env` từ thư mục chạy ngược lên; có thể chỉ định bằng `AITS_ENV_FILE`. Cổng/thư mục dùng key có tiền tố `AI_CORE_` (`AI_CORE_HTTP_ADDR`, `AI_CORE_GRPC_ADDR`, `AI_CORE_DATA_DIR`), fallback về `HTTP_ADDR`/`GRPC_ADDR`/`DATA_DIR` khi deploy riêng. Giá trị không hợp lệ ⇒ service dừng khi khởi động.
+Đọc từ biến môi trường hoặc file `.env` (xem `.env.example`). Giá trị không hợp lệ ⇒ service dừng khi khởi động.
 
 | Biến | Mặc định | Ý nghĩa |
 |------|---------|---------|
