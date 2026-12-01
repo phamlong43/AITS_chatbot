@@ -1,5 +1,6 @@
 mod chat;
 mod sessions;
+mod swagger;
 
 use std::sync::Arc;
 
@@ -30,6 +31,7 @@ pub fn router(state: Arc<AppState>) -> Router {
 
     Router::new()
         .route("/health", get(|| async { Json(json!({"status": "ok", "service": "realtime"})) }))
+        .merge(swagger::routes())
         .nest("/api/v1", api)
         .layer(cors)
         .layer(TraceLayer::new_for_http())
