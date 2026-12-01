@@ -11,4 +11,4 @@ Mỗi service lưu JSON/JSONL ghi nguyên tử trong `data/`; mỗi kho là mộ
 
 ## Hệ quả
 - Chạy được ngay, không cần hạ tầng.
-- Chỉ 1 replica mỗi service; không phù hợp tải lớn ⇒ chuyển sang `infra/` trước pilot (B14).
+- Chỉ 1 replica mỗi service; không phù hợp tải lớn ⇒ chuyển sang Postgres/Qdrant/Redis/MinIO trước pilot (B14).

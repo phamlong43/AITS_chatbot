@@ -1,7 +1,8 @@
 # AITS AI Platform — vận hành chung (`fe-agent/ops/`)
 
-> Thư mục gốc chỉ chứa 4 repo. Phần dùng chung cho cả hệ thống (script chạy/dừng, tài liệu tổng, ADR,
-> hạ tầng dev, GitOps, giám sát) đặt ở đây vì fe-agent là điểm vào của người dùng.
+> Thư mục gốc chỉ chứa 4 repo. Phần dùng chung cho cả hệ thống (script chạy/dừng, tài liệu tổng, ADR)
+> đặt ở đây vì fe-agent là điểm vào của người dùng. Phần triển khai (Docker, k8s, CI/CD, giám sát) sẽ thêm
+> khi bắt đầu deploy (timeline B13).
 
 Bộ 4 repo Rust xây Trợ lý AI hỏi đáp tài liệu nội bộ có trích dẫn, theo
 `timelineChatbot_RAG.xlsx` (v3, 14 bước). Mỗi thư mục là **một repo độc lập**
@@ -42,7 +43,7 @@ un.ps1` (đọc `<repo>\.env`).
 - [docs/getting-started.md](docs/getting-started.md) — cài đặt, chạy, kiểm thử end-to-end
 - [docs/architecture.md](docs/architecture.md) — kiến trúc tổng, luồng dữ liệu, bảo mật, hợp đồng giữa các repo
 - [docs/timeline-mapping.md](docs/timeline-mapping.md) — đối chiếu từng task timeline ↔ code, trạng thái
-- [docs/adr/](docs/adr/README.md) — các quyết định kiến trúc · [docs/runbooks/](docs/runbooks/README.md) · [docs/pilot/](docs/pilot/README.md)
+- [docs/adr/](docs/adr/README.md) — các quyết định kiến trúc · [docs/pilot/](docs/pilot/README.md)
 - Mỗi repo có `README.md` + `docs/` riêng (kiến trúc, API, cấu hình, phát triển).
 
 ## Cấu trúc `ops/`
@@ -50,10 +51,7 @@ un.ps1` (đọc `<repo>\.env`).
 ```text
 ops/
 ├── scripts/      # start-all.ps1, stop-all.ps1 (cả hệ thống)
-├── docs/         # getting-started, architecture, timeline-mapping, adr/, runbooks/, pilot/
-├── infra/        # docker-compose dev: Postgres, Qdrant, Redis, MinIO (B1.2, khung)
-├── gitops/       # Argo CD Application trỏ tới <repo>/deploy/k8s/overlays/<env> (B13, khung)
-└── monitoring/   # Prometheus + cảnh báo + Grafana (B13, khung)
+└── docs/         # getting-started, architecture, timeline-mapping, adr/, pilot/
 ```
 
 ## Nguyên tắc (theo timeline)
