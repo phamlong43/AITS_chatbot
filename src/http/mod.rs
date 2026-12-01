@@ -5,6 +5,7 @@ mod auth;
 mod departments;
 mod documents;
 mod internal;
+mod library_sync; // scaffold, B12.12 — not routed yet
 mod swagger;
 mod users;
 
