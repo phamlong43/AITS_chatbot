@@ -79,6 +79,9 @@ enum Cmd {
         /// Per-file extraction timeout (seconds).
         #[arg(long, default_value_t = 180)]
         timeout_s: u64,
+        /// Re-index documents truncated by an older chunk cap (chunk count ≥ N, e.g. 300).
+        #[arg(long)]
+        reindex_capped: Option<usize>,
         /// Retry files that failed in an earlier run.
         #[arg(long)]
         retry_failed: bool,
@@ -96,6 +99,18 @@ enum Cmd {
         /// Process at most N added/changed files this run (trial runs; the rest follows on the next run).
         #[arg(long)]
         limit: Option<usize>,
+        /// OCR sidecar folder (`<path>.md` per scanned file): local path, or remote absolute path for ssh://
+        /// sources (default for ssh: <root>-ocr).
+        #[arg(long)]
+        ocr: Option<String>,
+    },
+    /// Export chunks as JSONL (`id, chunk_id, media_id, tenant_id, text, acl_mode, allow, deny`) for the
+    /// DGX-side embedding job (`fe-agent/ops/db/embed_qdrant.py`).
+    ExportChunks {
+        #[arg(long)]
+        tenant: Option<String>,
+        #[arg(short, long)]
+        out: String,
     },
     /// Embed (BGE-M3) every chunk that has no dense vector yet — no re-extraction. Incremental.
     Embed {
@@ -158,8 +173,13 @@ impl Ctx {
         let store = Arc::new(KnowledgeStore::open(&settings.data_dir)?);
         let llm = LlmClient::new(settings.llm.clone())?;
         let embedder = EmbeddingClient::new(settings.embedding.clone())?;
-        let retriever = Retriever::new(store.clone(), embedder.clone(), settings.rag.clone());
-        let indexer = Indexer::new(store.clone(), embedder, &settings.rag);
+        let mut retriever = Retriever::new(store.clone(), embedder.clone(), settings.rag.clone());
+        let mut indexer = Indexer::new(store.clone(), embedder, &settings.rag);
+        if let Some(qs) = aic_rag::QdrantSettings::from_rag(&settings.rag) {
+            let q = aic_rag::QdrantIndex::new(qs)?;
+            retriever = retriever.with_qdrant(q.clone());
+            indexer = indexer.with_qdrant(q);
+        }
         Ok(Self { settings, store, llm, retriever, indexer })
     }
 
@@ -210,12 +230,31 @@ async fn main() -> anyhow::Result<()> {
             println!("deleted: {}", ctx.store.delete(&media_id)?);
             Ok(())
         }
-        Cmd::Sync { source, tenant, label, max_mb, concurrency, timeout_s, retry_failed, dry_run, transport, acl, limit } => {
-            let args = sync::SyncArgs { source, tenant, label, max_mb, concurrency, timeout_s, retry_failed, dry_run, transport, acl, limit };
+        Cmd::Sync { source, tenant, label, max_mb, concurrency, timeout_s, retry_failed, reindex_capped, dry_run, transport, acl, limit, ocr } => {
+            let args = sync::SyncArgs { source, tenant, label, max_mb, concurrency, timeout_s, retry_failed, reindex_capped, dry_run, transport, acl, limit, ocr };
             sync::run(ctx.store.clone(), ctx.indexer.clone(), &ctx.settings.data_dir, args).await?;
             if !dry_run {
                 notify_server_reload(&ctx.settings).await;
             }
+            Ok(())
+        }
+        Cmd::ExportChunks { tenant, out } => {
+            use std::io::Write as _;
+            let mut f = std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(&out)?);
+            let n = ctx.store.export_chunks(tenant.as_deref(), |c, text, acl| {
+                let (mode, allow, deny) = match acl {
+                    None => ("open", Vec::new(), Vec::new()),
+                    Some(a) => ("acl", a.allow.clone(), a.deny.clone()),
+                };
+                let line = serde_json::json!({
+                    "id": aic_rag::qdrant::point_id(&c.chunk_id), "chunk_id": c.chunk_id, "media_id": c.media_id,
+                    "tenant_id": c.tenant_id, "text": text, "acl_mode": mode, "allow": allow, "deny": deny,
+                });
+                serde_json::to_writer(&mut f, &line)?;
+                f.write_all(b"\n")
+            })?;
+            f.flush()?;
+            println!("exported {n} chunks to {out}");
             Ok(())
         }
         Cmd::Embed { tenant, group, concurrency, limit } => {

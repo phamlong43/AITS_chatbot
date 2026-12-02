@@ -13,24 +13,37 @@ pub struct ExtractedDoc {
     pub text: String,
     /// True when pages are separated by `\x0c`.
     pub paged: bool,
+    /// Spreadsheets: every sheet with all its rows (cells as strings) — for the full-text tier.
+    pub sheets: Vec<SheetData>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SheetData {
+    pub name: String,
+    pub rows: Vec<Vec<String>>,
 }
 
 pub fn extract(file_name: &str, bytes: &[u8]) -> AicResult<ExtractedDoc> {
     let ext = file_name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
     let doc = match ext.as_str() {
-        "txt" | "md" | "markdown" | "csv" | "json" => ExtractedDoc { text: decode_text(bytes), paged: false },
-        "html" | "htm" => ExtractedDoc { text: html_to_text(&decode_text(bytes)), paged: false },
-        "docx" => ExtractedDoc { text: docx(bytes)?, paged: false },
-        "pptx" => ExtractedDoc { text: pptx(bytes)?, paged: false },
-        "xlsx" => ExtractedDoc { text: xlsx(bytes)?, paged: false },
-        "pdf" => ExtractedDoc { text: pdf(bytes)?, paged: true },
+        "txt" | "md" | "markdown" | "csv" | "json" => ExtractedDoc { text: decode_text(bytes), paged: false, sheets: vec![] },
+        "html" | "htm" => ExtractedDoc { text: html_to_text(&decode_text(bytes)), paged: false, sheets: vec![] },
+        "docx" => ExtractedDoc { text: docx(bytes)?, paged: false, sheets: vec![] },
+        "pptx" => ExtractedDoc { text: pptx(bytes)?, paged: false, sheets: vec![] },
+        "xlsx" => {
+            let (text, sheets) = xlsx(bytes)?;
+            ExtractedDoc { text, paged: false, sheets }
+        }
+        "pdf" => ExtractedDoc { text: pdf(bytes)?, paged: true, sheets: vec![] },
         other => return Err(AicError::UnsupportedFormat(other.to_string())),
     };
     let text = normalize(&doc.text);
     if text.trim().is_empty() {
         return Err(AicError::Parse(format!("{file_name}: no extractable text (scanned PDF needs OCR — timeline B3.14)")));
     }
-    Ok(ExtractedDoc { text, ..doc })
+    // OCR output (Markdown) separates pages with form feeds too
+    let paged = doc.paged || text.contains('\x0c');
+    Ok(ExtractedDoc { text, paged, ..doc })
 }
 
 fn decode_text(bytes: &[u8]) -> String {
@@ -187,7 +200,7 @@ fn pptx(bytes: &[u8]) -> AicResult<String> {
 }
 
 /// XLSX: each sheet as `## Sheet N` followed by `| c1 | c2 |` rows.
-fn xlsx(bytes: &[u8]) -> AicResult<String> {
+fn xlsx(bytes: &[u8]) -> AicResult<(String, Vec<SheetData>)> {
     let mut zip = open_zip(bytes)?;
     let mut shared: Vec<String> = Vec::new();
     if let Some(xml) = zip_entry(&mut zip, "xl/sharedStrings.xml") {
@@ -215,9 +228,11 @@ fn xlsx(bytes: &[u8]) -> AicResult<String> {
         .collect();
     sheets.sort();
     let mut out = String::new();
+    let mut sheet_data: Vec<SheetData> = Vec::new();
     for (num, name) in sheets {
         let Some(xml) = zip_entry(&mut zip, &name) else { continue };
-        out.push_str(&format!("\n## Sheet {num}\n"));
+        // rows are collected first so the sheet heading can state the row count
+        let mut rows_out: Vec<Vec<String>> = Vec::new();
         let mut reader = Reader::from_str(&xml);
         let mut row: Vec<String> = Vec::new();
         let mut cell_is_shared = false;
@@ -249,7 +264,7 @@ fn xlsx(bytes: &[u8]) -> AicResult<String> {
                     }
                     b"row" => {
                         if row.iter().any(|c| !c.trim().is_empty()) {
-                            out.push_str(&format!("| {} |\n", row.join(" | ")));
+                            rows_out.push(row.iter().map(|c| normalize(c.trim())).collect());
                         }
                         row.clear();
                     }
@@ -259,8 +274,18 @@ fn xlsx(bytes: &[u8]) -> AicResult<String> {
                 _ => {}
             }
         }
+        if rows_out.is_empty() {
+            continue;
+        }
+        // heading with the row count (first row is usually the header) — answers "how many rows" and
+        // becomes the breadcrumb of every block of this sheet
+        out.push_str(&format!("\n## Sheet {num} — {} dòng\n", rows_out.len()));
+        for r in &rows_out {
+            out.push_str(&format!("| {} |\n", r.join(" | ")));
+        }
+        sheet_data.push(SheetData { name: format!("Sheet {num}"), rows: rows_out });
     }
-    Ok(out)
+    Ok((out, sheet_data))
 }
 
 /// PDF with a text layer. Scanned PDFs return empty text → caller reports
@@ -290,5 +315,13 @@ mod tests {
     #[test]
     fn rejects_unknown() {
         assert!(extract("x.exe", b"abc").is_err());
+    }
+
+    #[test]
+    fn ocr_markdown_keeps_page_breaks() {
+        // OCR sidecar of a scanned PDF: pages separated by form feeds must survive normalisation
+        let d = extract("scan.pdf.md", "# Trang một\nNội dung\x0c## Điều 2\nTrang hai".as_bytes()).unwrap();
+        assert!(d.paged);
+        assert_eq!(d.text.split('\x0c').count(), 2);
     }
 }

@@ -7,8 +7,11 @@ Công cụ dữ liệu, **không** phải service: chạy bằng Python trên DG
 |--------|-----|--------|
 | `mirror.py` | Chép tài liệu (`pdf docx xlsx pptx doc xls msg`) của các share trong `SHARES`, giữ cây thư mục. Tăng dần: bỏ qua file cùng kích thước + thời gian sửa. Mỗi luồng một kết nối SMB | `~/aits/thuvienso/<share>/…`, log `~/aits/sync-logs/mirror.log`, lỗi `mirror-failures.log` |
 | `acl_scan.py` | Đọc ACL NTFS của từng file đã chép (chỉ `READ_CONTROL`) | `~/aits/thuvienso-acl/acl.jsonl`: `{"path","owner","allow":[SID],"deny":[SID]}` |
+| `ocr_vlm.py` | OCR tài liệu scan (PDF không có lớp chữ, DOCX chỉ có ảnh) bằng **Qwen3.5-9B VLM** (`localhost:8110`): trang PDF → ảnh **300 DPI** (pdfium), DOCX → ảnh nhúng; prompt chép nguyên văn **thành Markdown có cấu trúc** (tiêu đề cho Chương/Mục/Điều và đề mục đánh số, mỗi đoạn một khối, danh sách, bảng Markdown, bỏ header/footer lặp lại), `temperature 0`; 10 trang song song (KV 3 GiB đủ ~10 trang 300 DPI; ở 16 trang KV đầy, request phải chờ rồi timeout và chậm hơn). Đo thực tế khi chạy chung GPU với embedding BGE-M3 và LLM 30B: ~2,3 trang/phút; file nhỏ trước; bỏ qua file đã xong | `~/aits/thuvienso-ocr/<đường dẫn>.md` (các trang ngăn bằng `\f`), log `ocr.log`, lỗi `ocr-failures.log`, trang bị cắt cụt (chạm `OCR_MAX_TOKENS`) `ocr-qc.log` |
 
-Cả hai chỉ đọc siêu dữ liệu / byte file, không phân tích hay in nội dung tài liệu.
+`mirror.py` và `acl_scan.py` chỉ đọc siêu dữ liệu / byte file, không phân tích hay in nội dung tài liệu.
+`ocr_vlm.py` cần thêm `pypdfium2` + `pillow` (wheel aarch64 cài offline vào `venv-sync`); danh sách cần OCR
+(`todo.txt`) lấy từ manifest của `aic sync` (các file `failed` với lỗi "no extractable text").
 
 ## Cài đặt một lần trên DGX (không cần Internet, không cần sudo)
 

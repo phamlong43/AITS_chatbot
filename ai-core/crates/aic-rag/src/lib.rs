@@ -13,13 +13,15 @@ pub mod bm25;
 pub mod indexer;
 pub mod pipeline;
 pub mod prompts;
+pub mod qdrant;
 pub mod remote;
 pub mod retriever;
 pub mod sources;
 pub mod store;
 
-pub use indexer::{IndexOutcome, Indexer};
+pub use indexer::{is_spreadsheet, IndexOutcome, Indexer};
 pub use pipeline::{RagAnswer, RagPipeline};
+pub use qdrant::{QdrantIndex, QdrantSettings, VectorPoint};
 pub use remote::{ReadResult, RemoteKnowledge};
 pub use retriever::{Hit, Retriever};
 pub use sources::SourceRegistry;

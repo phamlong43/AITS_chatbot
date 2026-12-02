@@ -7,7 +7,7 @@ pub mod chunker;
 pub mod loaders;
 
 pub use chunker::{chunk_document, ChunkerConfig};
-pub use loaders::{extract, ExtractedDoc};
+pub use loaders::{extract, ExtractedDoc, SheetData};
 
 use sha2::{Digest, Sha256};
 

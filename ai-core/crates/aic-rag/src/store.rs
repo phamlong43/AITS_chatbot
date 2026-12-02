@@ -167,6 +167,8 @@ struct Inner {
     docs: HashMap<String, DocumentMeta>,
     chunks: Vec<StoredChunk>,
     bm25: Bm25Index,
+    /// chunk_id → position (maps vector-index hits back to chunks; valid after `rebuild`).
+    pos_by_id: HashMap<String, usize>,
 }
 
 impl Inner {
@@ -174,6 +176,7 @@ impl Inner {
         self.chunks.sort_by(|a, b| (&a.chunk.media_id, a.chunk.ordinal).cmp(&(&b.chunk.media_id, b.chunk.ordinal)));
         let texts: Vec<String> = self.chunks.iter().map(|c| index_text(&c.chunk)).collect();
         self.bm25 = Bm25Index::build(texts.iter().map(|s| s.as_str()));
+        self.pos_by_id = self.chunks.iter().enumerate().map(|(i, c)| (c.chunk.chunk_id.clone(), i)).collect();
     }
 }
 
@@ -641,6 +644,42 @@ impl KnowledgeStore {
         cand.sort_by(by_score);
         cand.truncate(k);
         Ok(cand)
+    }
+
+    /// Map external hits `(chunk_id, score)` (e.g. from Qdrant) to positions, re-checking the scope locally
+    /// (defence in depth — the vector index already filtered tenant + ACL).
+    pub fn hits_to_positions(&self, hits: Vec<(String, f32)>, scope: &ReadScope) -> AicResult<Vec<(usize, f32)>> {
+        let f = compile(scope)?;
+        let inner = self.inner.read();
+        Ok(hits
+            .into_iter()
+            .filter_map(|(id, s)| inner.pos_by_id.get(&id).copied().filter(|i| inner.chunk_visible(*i, &f)).map(|i| (i, s)))
+            .collect())
+    }
+
+    /// `(chunk_id, media_id, tenant_id, text to embed, acl)` for every chunk of a tenant — export for the
+    /// DGX-side embedding job (`aic export-chunks`).
+    pub fn export_chunks(&self, tenant: Option<&str>, mut each: impl FnMut(&Chunk, String, Option<&DocAcl>) -> std::io::Result<()>) -> AicResult<usize> {
+        let inner = self.inner.read();
+        let mut n = 0;
+        for c in inner.chunks.iter().filter(|c| tenant.is_none_or(|t| c.chunk.tenant_id == t)) {
+            let acl = inner.docs.get(&c.chunk.media_id).and_then(|d| d.acl.as_ref());
+            each(&c.chunk, index_text(&c.chunk), acl)?;
+            n += 1;
+        }
+        Ok(n)
+    }
+
+    /// Best chunk of one document for `query` (BM25 inside the document), or its first readable chunk when
+    /// no query term occurs in it. Used to turn a file-name match into a passage.
+    pub fn best_chunk_in_doc(&self, query: &str, media_id: &str, scope: &ReadScope) -> AicResult<Option<usize>> {
+        let f = compile(scope)?;
+        let inner = self.inner.read();
+        let hit = inner.bm25.search(query, 1, |i| inner.chunks[i].chunk.media_id == media_id && inner.chunk_visible(i, &f));
+        if let Some((i, _)) = hit.first() {
+            return Ok(Some(*i));
+        }
+        Ok(inner.chunks.iter().position(|c| c.chunk.media_id == media_id).filter(|i| inner.chunk_visible(*i, &f)))
     }
 
     /// Glob-like document finder over file name / path (accent-insensitive).

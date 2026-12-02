@@ -55,6 +55,19 @@ TurnInput{conversation_id, user_id, text, tenants, mode}
 | `read_document {media_id,section?}` | cần trọn một quy trình/mục | các chunk theo thứ tự gốc |
 | `browse_folder {folder?}` | số lượng / danh sách / cấu trúc ("bao nhiêu tài liệu", "thư mục a/b/c có gì", "bao nhiêu file pdf trong X") | đếm theo cây thư mục từ đường dẫn tài liệu (khớp tên gần đúng, không dấu, nhiều cấp; bỏ dần phần đầu không khớp), thư mục con + số lượng, theo loại file, file trực tiếp, trạng thái đồng bộ — **đã lọc ACL** |
 
+**Tìm kiếm gộp nhiều tín hiệu (`Retriever::retrieve`, Weighted RRF, k = 60):**
+
+| Tín hiệu | Nguồn | Trọng số | Khi nào |
+|---------|------|---------|--------|
+| Từ khoá | BM25 tiếng Việt | 1,0 | luôn |
+| Ngữ nghĩa | BGE-M3 dense, chấm lại float32 | 1,0 | khi có vector |
+| Chính xác | grep mã số / ký hiệu / cụm trong ngoặc kép (`exact_signals`: `QT-07`, `15/QĐ-AITS`, `BM-07-01`, `ISO 9001`) | 1,5 | khi câu hỏi có |
+| Tên file / đường dẫn | `find_documents` (glob, điểm ≥ 3) → đoạn BM25 tốt nhất của mỗi file khớp | 0,8 | khi tên khớp |
+
+Mọi tín hiệu lọc tenant + ACL trước khi xếp hạng; pool mỗi tín hiệu = max(4k, 20). Đo trên kho thật (31 nghìn tài
+liệu, 1,3 triệu đoạn): ~0,5 s/truy vấn gồm cả nhúng câu hỏi qua VPN. Agent vẫn có thể gọi riêng `grep_documents` /
+`find_documents` / `browse_folder` để đào sâu.
+
 **Vector (BGE-M3, 1024 chiều) lưu int8:** mỗi đoạn một `QVector {scale, data: [i8; 1024]}` (1 KiB thay vì 4 KiB
 float32), ghi trong `chunks.jsonl` dạng `"qv": "<scale>:<base64>"`; truy vấn được lượng tử hoá giống vậy và chấm
 bằng tích vô hướng số nguyên (sai lệch cosine < 0,01). ~1 triệu đoạn ≈ 1 GiB RAM. Tìm dense áp tenant + ACL trước khi

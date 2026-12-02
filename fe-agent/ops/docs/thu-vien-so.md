@@ -112,7 +112,7 @@ Remove-Item Env:DGX_PASS
   điền `LDAP_URL` trong `api-core/.env`, khởi động lại api-core, đăng nhập bằng tài khoản AITS ⇒ kiểm tra
   `/internal/v1/users/{id}/tenants` có `principals`.
 | Vector BGE-M3 (tìm kết hợp) | 🟡 | `llm-bge-m3-min` trên DGX (cổng 8010, `--gpu-memory-utilization 0.02`, 8192 token, 1024 chiều, dùng thực ~1,7 GiB); `aic embed` chạy sau khi sync xong |
-| PDF dạng scan (OCR) | ⬜ | OCR bằng Qwen3.5-9B VLM (`llm-qwen35-9b-kv3g`, cổng 8110, KV 3 GiB) — đang thiết kế |
+| PDF dạng scan (OCR) | 🔄 | `ocr_vlm.py` trên DGX: trang → ảnh 300 DPI → Qwen3.5-9B VLM (`llm-qwen35-9b-kv3g`, cổng 8110, KV 3 GiB, 10 trang song song) → Markdown có cấu trúc `~/aits/thuvienso-ocr/<đường dẫn>.md`. Kiểm tra bằng mắt 5 trang/3 tài liệu: chữ, số hiệu, ngày, bảng đúng; lỗi còn lại là chữ "Đ" cuối từ viết tắt (đã thêm vào prompt) và chân trang lặp. Nạp: `aic sync ssh://… --ocr <thư mục>` (mặc định `<root>-ocr`) — file scan được đánh chỉ mục từ file `.md`, giữ tên, đường dẫn, media id, ACL và số trang của file gốc; manifest lưu phiên bản file OCR (`ocr`) nên OCR lại ⇒ đánh chỉ mục lại |
 
 ## 7. Model trên DGX (2026-12-01)
 

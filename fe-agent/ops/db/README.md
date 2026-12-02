@@ -11,6 +11,23 @@
 Dữ liệu: `~/aits/db/{pg,qdrant,minio}` trên DGX. Bí mật: `~/.aits/db.env` (quyền 600) — `POSTGRES_PASSWORD`,
 `QDRANT_API_KEY`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`; không commit. Qdrant bắt buộc header `api-key`.
 
+## Embedding vào Qdrant (chạy trên DGX)
+
+```powershell
+# trên PC: xuất các đoạn (chữ + ACL) rồi nén, chép lên DGX
+.\target\release\aic.exe export-chunks --tenant thu-vien-so -o chunks.jsonl     # ~1,36 triệu đoạn, ~2 GB → gzip ~280 MB
+```
+
+```bash
+# trên DGX: nhúng bằng BGE-M3 (localhost:8010) rồi ghi Qdrant (localhost:6333) — vector không đi qua VPN
+nohup python3 embed_qdrant.py chunks.jsonl.gz > embed.log 2>&1 &
+```
+
+`embed_qdrant.py` (chỉ dùng thư viện chuẩn) tạo collection `chunks` nếu chưa có (float32 trên đĩa, int8 trong RAM,
+HNSW m=32/ef_construct=256, chỉ mục payload `tenant_id`/`media_id`/`acl_mode`/`allow`/`deny`), ghi điểm với id = UUID
+từ sha256(chunk_id) — trùng với ai-core. Chạy lại = tiếp từ dòng đã xong (`<input>.progress`). Tốc độ đo được ~158
+đoạn/giây (GPU dùng chung) ⇒ ~2,4 giờ cho toàn kho.
+
 ## Mang image lên DGX (DGX không có Internet)
 
 ```powershell
@@ -27,6 +44,9 @@ docker load -i images/postgres-16.tar && docker load -i images/qdrant-1.12.4.tar
 cd ~/aits/db && cp images/docker-compose.yml . && mkdir -p pg qdrant s3 && chmod 755 . pg qdrant s3
 docker compose --env-file ~/.aits/db.env up -d postgres qdrant
 ```
+
+Qdrant cần `ulimits.nofile` 65535 (đã đặt trong compose): với mặc định 1024 file descriptor, sau ~30 nghìn điểm ghi
+hàng loạt sẽ gặp `Too many open files`, RocksDB không flush được và tiến trình nhúng treo ở bước ghi.
 
 Lưu ý: thư mục dữ liệu phải cho uid của container đi vào (Postgres chạy uid 999) — tạo với `umask 077` sẽ làm
 Postgres lỗi `mkdir: Permission denied`.

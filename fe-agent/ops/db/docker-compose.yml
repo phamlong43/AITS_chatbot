@@ -30,6 +30,9 @@ services:
       QDRANT__TELEMETRY_DISABLED: "true"
     ports: ["6333:6333", "6334:6334"]
     volumes: ["./qdrant:/qdrant/storage"]
+    # many segments x RocksDB payload-index files; the default 1024 fds runs out during bulk upsert
+    ulimits:
+      nofile: { soft: 65535, hard: 65535 }
 
   minio:
     # Built from the official MinIO source release (ops/db/minio/Dockerfile) — community images are no longer published.

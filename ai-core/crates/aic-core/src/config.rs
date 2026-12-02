@@ -61,14 +61,22 @@ pub struct RagSettings {
     pub hybrid_enabled: bool,
     /// Max characters of retrieved context injected into the answer prompt.
     pub max_context_chars: usize,
-    /// Cap on chunks kept per document (long spreadsheets / data dumps); extra chunks are dropped.
+    /// Optional cap on chunks per spreadsheet (0 = no cap — nothing is dropped). Text documents are never capped.
     pub max_chunks_per_doc: usize,
+    /// Max characters of one spreadsheet block (rows packed together, header row repeated).
+    pub table_chunk_chars: usize,
     /// Remote knowledge service (another ai-core that owns the index, e.g. on the DGX).
     /// `None` = search the local store in `DATA_DIR`.
     pub knowledge_url: Option<String>,
     /// `x-internal-key` sent to the remote knowledge service (default: INTERNAL_API_KEY).
     pub knowledge_api_key: String,
     pub knowledge_timeout_secs: u64,
+    /// Qdrant vector index (`QDRANT_URL`); `None` = vectors in the local store.
+    pub qdrant_url: Option<String>,
+    pub qdrant_api_key: Option<String>,
+    pub qdrant_collection: String,
+    pub qdrant_hnsw_ef: usize,
+    pub qdrant_oversampling: f32,
 }
 
 #[derive(Debug, Clone)]
@@ -166,11 +174,17 @@ impl Settings {
                 chunk_overlap: env_parse("RAG_CHUNK_OVERLAP", 150)?,
                 hybrid_enabled: env_bool("RAG_HYBRID_ENABLED", true),
                 max_context_chars: env_parse("RAG_MAX_CONTEXT_CHARS", 12000)?,
-                max_chunks_per_doc: env_parse("RAG_MAX_CHUNKS_PER_DOC", 300)?,
+                max_chunks_per_doc: env_parse("RAG_MAX_CHUNKS_PER_DOC", 0)?,
+                table_chunk_chars: env_parse("RAG_TABLE_CHUNK_CHARS", 4000)?,
                 knowledge_url: env_opt("KNOWLEDGE_URL").map(|u| u.trim_end_matches('/').to_string()),
                 knowledge_api_key: env_opt("KNOWLEDGE_API_KEY")
                     .unwrap_or_else(|| env_str("INTERNAL_API_KEY", "dev-internal-key-change-me")),
                 knowledge_timeout_secs: env_parse("KNOWLEDGE_TIMEOUT_S", 30)?,
+                qdrant_url: env_opt("QDRANT_URL").map(|u| u.trim_end_matches('/').to_string()),
+                qdrant_api_key: env_opt("QDRANT_API_KEY"),
+                qdrant_collection: env_str("QDRANT_COLLECTION", "chunks"),
+                qdrant_hnsw_ef: env_parse("QDRANT_HNSW_EF", 512)?,
+                qdrant_oversampling: env_parse("QDRANT_OVERSAMPLING", 4.0)?,
             },
             agent: AgentSettings {
                 mode: env_parse("AGENT_MODE", AgentMode::React)?,

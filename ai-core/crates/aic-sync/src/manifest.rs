@@ -31,6 +31,10 @@ pub struct ManifestEntry {
     /// Fingerprint of the source ACL applied to the document (`acl::acl_fingerprint`).
     #[serde(default)]
     pub acl: Option<String>,
+    /// Version (etag) of the OCR sidecar (`<ocr root>/<path>.md`) the document was indexed from — scanned
+    /// files without a text layer. A newer sidecar triggers a re-index.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ocr: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

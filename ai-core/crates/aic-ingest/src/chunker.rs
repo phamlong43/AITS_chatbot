@@ -16,11 +16,13 @@ use regex::Regex;
 pub struct ChunkerConfig {
     pub chunk_size: usize,
     pub overlap: usize,
+    /// Max characters of one table block; long tables are split by rows with the header row repeated.
+    pub table_chunk_size: usize,
 }
 
 impl Default for ChunkerConfig {
     fn default() -> Self {
-        Self { chunk_size: 1200, overlap: 150 }
+        Self { chunk_size: 1200, overlap: 150, table_chunk_size: 2400 }
     }
 }
 
@@ -195,7 +197,7 @@ fn pack(units: &[Unit], cfg: &ChunkerConfig) -> Vec<String> {
         match unit {
             Unit::Table(rows) => {
                 push_buf(&mut buf, &mut out);
-                for block in split_table(rows, cfg.chunk_size * 2) {
+                for block in split_table(rows, cfg.table_chunk_size.max(cfg.chunk_size)) {
                     out.push(block);
                 }
             }
@@ -311,7 +313,7 @@ mod tests {
     #[test]
     fn long_paragraph_is_split_with_overlap() {
         let p = "Câu văn mẫu. ".repeat(300);
-        let cs = chunk_document("m", "t", "f.txt", &p, false, &ChunkerConfig { chunk_size: 500, overlap: 50 });
+        let cs = chunk_document("m", "t", "f.txt", &p, false, &ChunkerConfig { chunk_size: 500, overlap: 50, table_chunk_size: 1000 });
         assert!(cs.len() > 3);
         assert!(cs.iter().all(|c| c.text.chars().count() <= 500));
     }

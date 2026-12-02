@@ -15,7 +15,8 @@ pub fn normalize(s: &str) -> String {
     let mut out = String::with_capacity(nfc.len());
     let mut prev_space = false;
     for ch in nfc.chars() {
-        if ch.is_whitespace() && ch != '\n' {
+        // keep newlines and form feeds (page breaks of PDFs / OCR output — the chunker counts pages on them)
+        if ch.is_whitespace() && ch != '\n' && ch != '\x0c' {
             if !prev_space {
                 out.push(' ');
             }

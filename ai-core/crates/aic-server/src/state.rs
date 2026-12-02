@@ -48,7 +48,16 @@ impl AppState {
             }
             None => Retriever::new(store.clone(), embedder.clone(), settings.rag.clone()),
         };
-        let indexer = Indexer::new(store.clone(), embedder, &settings.rag);
+        let mut indexer = Indexer::new(store.clone(), embedder, &settings.rag);
+        let retriever = match aic_rag::QdrantSettings::from_rag(&settings.rag) {
+            Some(qs) if settings.rag.knowledge_url.is_none() => {
+                tracing::info!(url = %qs.url, collection = %qs.collection, "dense vectors: qdrant");
+                let q = aic_rag::QdrantIndex::new(qs)?;
+                indexer = indexer.with_qdrant(q.clone());
+                retriever.with_qdrant(q)
+            }
+            _ => retriever,
+        };
         let conversations = ConversationStore::open(&settings.data_dir)?;
         let agent = Agent::new(llm.clone(), retriever.clone(), conversations, settings.agent.clone());
         let pipeline = RagPipeline::new(retriever.clone(), llm);
